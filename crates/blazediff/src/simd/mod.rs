@@ -74,7 +74,8 @@ pub fn lane_count() -> usize {
 
 #[inline]
 pub fn compare_pixels(a: &[u32], b: &[u32]) -> bool {
-    debug_assert_eq!(a.len(), b.len());
+    // The SIMD loops below read `b` through raw pointers bounded by `a.len()`.
+    assert_eq!(a.len(), b.len());
 
     #[cfg(target_arch = "x86_64")]
     {
@@ -183,6 +184,12 @@ fn compare_pixels_scalar(a: &[u32], b: &[u32]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[should_panic]
+    fn compare_pixels_rejects_mismatched_lengths() {
+        compare_pixels(&[0; 64], &[0; 1]);
+    }
 
     #[test]
     fn test_detect_backend() {
