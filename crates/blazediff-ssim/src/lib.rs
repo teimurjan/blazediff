@@ -126,10 +126,10 @@ impl Plane {
                 img2_height: image2.height as u32,
             });
         }
-        let expected = image1.width * image1.height;
-        if image1.samples.len() < expected || image2.samples.len() < expected {
+        let expected = image1.width.checked_mul(image1.height);
+        if expected != Some(image1.samples.len()) || expected != Some(image2.samples.len()) {
             return Err(SsimError::Options(format!(
-                "plane samples are shorter than {}x{}",
+                "plane samples do not match {}x{}",
                 image1.width, image1.height
             )));
         }
@@ -237,6 +237,24 @@ mod tests {
         };
         assert!(matches!(
             Plane::validate_pair(&full, &short),
+            Err(SsimError::Options(_))
+        ));
+    }
+
+    #[test]
+    fn an_oversized_plane_is_rejected() {
+        let oversized = Plane {
+            samples: vec![0.0; 100_000],
+            width: 16,
+            height: 16,
+        };
+        let exact = Plane {
+            samples: vec![0.0; 256],
+            width: 16,
+            height: 16,
+        };
+        assert!(matches!(
+            ssim(&oversized, &exact, &SsimOptions::default()),
             Err(SsimError::Options(_))
         ));
     }

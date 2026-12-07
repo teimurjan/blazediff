@@ -118,6 +118,15 @@ pub(crate) fn fill_gray_rect(
     end_x: u32,
     end_y: u32,
 ) {
+    let rect_end = (end_y as usize).checked_mul(width as usize);
+    assert!(
+        start_x <= end_x
+            && end_x <= width
+            && start_y <= end_y
+            && rect_end.is_some_and(|end| end <= source.len() && end <= output.len()),
+        "gray fill rect out of bounds"
+    );
+
     #[cfg(target_arch = "aarch64")]
     {
         fill_block_gray_neon(source, width, output, alpha, start_x, start_y, end_x, end_y);
@@ -207,7 +216,7 @@ fn fill_block_gray_neon(
         let mut reuse = true;
 
         for (row, y) in (start_y..end_y).enumerate() {
-            let row_start = (y * width + start_x) as usize;
+            let row_start = y as usize * width as usize + start_x as usize;
             let row_width = (end_x - start_x) as usize;
             let mut offset = 0usize;
 
@@ -276,7 +285,7 @@ unsafe fn fill_block_gray_avx2(
     let y_b = _mm256_set1_ps(YIQ_Y_F32[2]);
 
     for y in start_y..end_y {
-        let row_start = (y * width + start_x) as usize;
+        let row_start = y as usize * width as usize + start_x as usize;
         let row_width = (end_x - start_x) as usize;
         let mut offset = 0usize;
 
@@ -414,7 +423,7 @@ unsafe fn fill_block_gray_sse(
     let alpha_scaled = (alpha / 255.0) as f32;
 
     for y in start_y..end_y {
-        let row_start = (y * width + start_x) as usize;
+        let row_start = y as usize * width as usize + start_x as usize;
         let row_width = (end_x - start_x) as usize;
         let mut offset = 0usize;
 
@@ -488,6 +497,12 @@ pub fn clear_transparent(output: &mut Image) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[should_panic(expected = "gray fill rect out of bounds")]
+    fn fill_rejects_a_rect_past_the_buffer() {
+        fill_block_gray_optimized(&Image::new(1, 1), &mut Image::new(1, 1), 0.1, 0, 0, 64, 64);
+    }
 
     #[test]
     fn test_draw_pixel() {

@@ -43,7 +43,7 @@ pub mod types;
 
 use blazediff::{DiffOptions, DiffResult};
 use blazediff_shared::yiq::color_delta;
-use blazediff_shared::Image;
+use blazediff_shared::{rgba_len, Image};
 use blazediff_ssim::SsimOutcome;
 use chroma::compute_chroma_stats;
 use color_delta::compute_color_delta;
@@ -381,7 +381,8 @@ pub fn interpret_diff(
     let (diff_output, retain_output) = match output {
         Some(image) => (image, true),
         None => {
-            scratch = Image::new_uninit(image1.width, image1.height);
+            // SAFETY: `blazediff::diff` writes every byte of its output before anything reads it.
+            scratch = unsafe { Image::new_uninit(image1.width, image1.height) };
             (&mut scratch, false)
         }
     };
@@ -427,6 +428,23 @@ pub fn interpret(
             img2_width: image2.width,
             img2_height: image2.height,
         });
+    }
+
+    if let ChangeSource::Diff { output, .. } = &source {
+        if output.width != width || output.height != height {
+            return Err(InterpretError::SizeMismatch {
+                img1_width: width,
+                img1_height: height,
+                img2_width: output.width,
+                img2_height: output.height,
+            });
+        }
+        if rgba_len(width, height) != Some(output.data.len()) {
+            return Err(InterpretError::Producer(format!(
+                "diff output is {} bytes, expected {width}x{height} RGBA",
+                output.data.len()
+            )));
+        }
     }
 
     // A diff that found nothing may leave its output buffer *uninitialized* —
@@ -917,7 +935,8 @@ mod source_parity_tests {
         let (a, b) = pair();
         let options = DiffOptions::default();
 
-        let mut output = Image::new_uninit(a.width, a.height);
+        // SAFETY: the diff below writes every byte before it is read.
+        let mut output = unsafe { Image::new_uninit(a.width, a.height) };
         let result = blazediff::diff(&a, &b, Some(&mut output), &mask_options(&options)).unwrap();
         let from_diff = interpret(
             &a,
@@ -986,7 +1005,8 @@ mod source_parity_tests {
         let a = make_solid_image(64, 64, 10, 20, 30);
         let options = DiffOptions::default();
 
-        let mut output = Image::new_uninit(64, 64);
+        // SAFETY: the diff below writes every byte before it is read.
+        let mut output = unsafe { Image::new_uninit(64, 64) };
         let result = blazediff::diff(&a, &a, Some(&mut output), &mask_options(&options)).unwrap();
         let from_diff = interpret(
             &a,
@@ -1011,6 +1031,43 @@ mod source_parity_tests {
         )
         .unwrap();
         assert_eq!(from_ssim.summary, "Images are identical");
+    }
+
+    #[test]
+    fn a_diff_output_of_the_wrong_size_is_rejected() {
+        let (a, b) = pair();
+        let mut output = Image::new(a.width, a.height);
+        let result = blazediff::diff(
+            &a,
+            &b,
+            Some(&mut output),
+            &mask_options(&DiffOptions::default()),
+        )
+        .unwrap();
+        let interpret_with = |output: &Image| {
+            interpret(
+                &a,
+                &b,
+                ChangeSource::Diff {
+                    result: &result,
+                    output,
+                },
+            )
+        };
+
+        assert!(matches!(
+            interpret_with(&Image::new(1, 1)),
+            Err(InterpretError::SizeMismatch { .. })
+        ));
+        let truncated = Image {
+            data: vec![0; 4],
+            width: a.width,
+            height: a.height,
+        };
+        assert!(matches!(
+            interpret_with(&truncated),
+            Err(InterpretError::Producer(_))
+        ));
     }
 }
 

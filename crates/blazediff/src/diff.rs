@@ -13,6 +13,7 @@ use crate::types::{
     Background, DiffError, DiffOptions, DiffResult, Image, ImageView, Metric, Px, Size, WindowHit,
 };
 use crate::yiq::threshold_to_max_delta_f32;
+use blazediff_shared::rgba_len;
 
 /// Cached CPU feature detection for x86_64
 #[cfg(target_arch = "x86_64")]
@@ -3255,22 +3256,17 @@ fn group_equal(a: &[u32], b: &[u32]) -> bool {
 }
 
 fn expect_len(actual: usize, width: u32, height: u32) -> Result<(), DiffError> {
-    let expected = width as usize * height as usize * 4;
-    if actual != expected {
-        return Err(DiffError::InvalidDataSize { expected, actual });
+    match rgba_len(width, height) {
+        Some(expected) if expected == actual => Ok(()),
+        expected => Err(DiffError::InvalidDataSize {
+            expected: expected.unwrap_or(usize::MAX),
+            actual,
+        }),
     }
-    Ok(())
 }
 
 fn check_data_size(image: &Image) -> Result<(), DiffError> {
-    let expected = image.width as usize * image.height as usize * 4;
-    if image.data.len() != expected {
-        return Err(DiffError::InvalidDataSize {
-            expected,
-            actual: image.data.len(),
-        });
-    }
-    Ok(())
+    expect_len(image.data.len(), image.width, image.height)
 }
 
 #[inline(always)]

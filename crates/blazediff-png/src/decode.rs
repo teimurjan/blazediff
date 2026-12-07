@@ -369,6 +369,9 @@ fn build_passes(ihdr: &Ihdr) -> Result<Vec<Pass>, PngError> {
     let mut offset = 0usize;
     if ihdr.interlace == 0 {
         let stride = ihdr.scanline_width(ihdr.width)?;
+        stride
+            .checked_mul(ihdr.height as usize)
+            .ok_or(PngError::Overflow)?;
         passes.push(Pass {
             width: ihdr.width,
             height: ihdr.height,

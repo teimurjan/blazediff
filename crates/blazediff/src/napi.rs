@@ -207,13 +207,14 @@ fn to_source(input: NapiInput, label: &str) -> Result<Source> {
         (Some(path), None, None) => Ok(Source::Path(path)),
         (None, Some(bytes), None) => Ok(Source::Encoded(bytes)),
         (None, None, Some(image)) => {
-            let expected = image.width as usize * image.height as usize * 4;
-            if image.data.len() != expected {
+            let expected = blazediff_shared::rgba_len(image.width, image.height);
+            if expected != Some(image.data.len()) {
                 return Err(invalid(format!(
                     "{}.data is {} bytes, expected {} for {}x{}.",
                     label,
                     image.data.len(),
-                    expected,
+                    expected
+                        .map_or_else(|| "more than usize::MAX".to_string(), |len| len.to_string()),
                     image.width,
                     image.height
                 )));
@@ -309,15 +310,19 @@ pub fn diff(
     }
 
     if let Some(mut target) = output.image {
-        let expected = a.width as usize * a.height as usize * 4;
+        let expected = blazediff_shared::rgba_len(a.width, a.height);
         // Draw straight into the caller's buffer unless it is the wrong size
         // (reported after the diff, as before) or shares memory with an input.
-        if target.len() == expected && !overlaps(&target, a.data) && !overlaps(&target, b.data) {
+        if expected == Some(target.len())
+            && !overlaps(&target, a.data)
+            && !overlaps(&target, b.data)
+        {
             let result =
                 diff_rgba_with(a, b, Some(&mut target), &options, true).map_err(generic)?;
             return Ok(NapiDiffResult::from_result(result));
         }
-        let mut rendered = Image::new_uninit(a.width, a.height);
+        // SAFETY: the diff writes every byte; the buffer is only read after it.
+        let mut rendered = unsafe { Image::new_uninit(a.width, a.height) };
         let result =
             diff_rgba_with(a, b, Some(&mut rendered.data), &options, true).map_err(generic)?;
         if target.len() != rendered.data.len() {
@@ -336,7 +341,8 @@ pub fn diff(
             diff_rgba_with(a, b, None, &options, false).map_err(generic)?,
         ));
     };
-    let mut rendered = Image::new_uninit(a.width, a.height);
+    // SAFETY: the buffer is only saved when the diff found changes, which writes every byte.
+    let mut rendered = unsafe { Image::new_uninit(a.width, a.height) };
     let result =
         diff_rgba_with(a, b, Some(&mut rendered.data), &options, false).map_err(generic)?;
     if !result.is_identical() {

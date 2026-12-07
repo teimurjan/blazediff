@@ -103,6 +103,7 @@ pub mod strict {
         let mut out_pos = 0usize;
 
         for window in windows {
+            assert!(window <= total - out_pos, "inflate window past output");
             // SAFETY: next_out points at out[out_pos..out_pos + window].
             strm.next_out = unsafe { out.as_mut_ptr().add(out_pos) };
             strm.avail_out = window as u32;
@@ -203,6 +204,7 @@ where
     let mut out_pos = 0usize;
 
     for window in windows {
+        assert!(window <= total - out_pos, "inflate window past output");
         // SAFETY: next_out points at out[out_pos..out_pos + window], which
         // stays valid and unaliased for the duration of the inflate calls.
         strm.next_out = unsafe { out.as_mut_ptr().add(out_pos) };

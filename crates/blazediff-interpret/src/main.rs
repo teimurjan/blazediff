@@ -65,10 +65,11 @@ fn run(args: &Args) -> Result<InterpretResult, String> {
             antialiasing: args.antialiasing,
             ..Default::default()
         };
+        // SAFETY: the diff writes every byte before the output is saved or copied.
         let mut output = args
             .output
             .as_ref()
-            .map(|_| Image::new_uninit(image1.width, image1.height));
+            .map(|_| unsafe { Image::new_uninit(image1.width, image1.height) });
         let result = interpret_diff(&image1, &image2, output.as_mut(), &options)
             .map_err(|e| e.to_string())?;
 

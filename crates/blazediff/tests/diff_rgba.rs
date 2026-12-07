@@ -1,6 +1,8 @@
 //! `diff_rgba` over borrowed bytes must match `diff` over owned images.
 
-use blazediff::{diff, diff_rgba, load_png, DiffOptions, DiffResult, Image, ImageView, Size};
+use blazediff::{
+    diff, diff_rgba, load_png, DiffError, DiffOptions, DiffResult, Image, ImageView, Size,
+};
 use std::path::PathBuf;
 
 fn fixture(name: &str) -> (Image, Image) {
@@ -108,4 +110,18 @@ fn rejects_wrong_buffer_length() {
         height: 2,
     };
     assert!(diff_rgba(view, view, None, &DiffOptions::default()).is_err());
+}
+
+#[test]
+fn dimensions_whose_byte_length_overflows_are_rejected() {
+    let huge = || Image {
+        data: Vec::new(),
+        width: 1 << 31,
+        height: 1 << 31,
+    };
+    let mut output = huge();
+    assert!(matches!(
+        diff(&huge(), &huge(), Some(&mut output), &DiffOptions::default()),
+        Err(DiffError::InvalidDataSize { .. })
+    ));
 }

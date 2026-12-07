@@ -93,7 +93,10 @@ pub fn interpret_rgba(
         ..defaults
     };
 
-    let mut output_image = out_diff.as_ref().map(|_| Image::new_uninit(width, height));
+    // SAFETY: the diff writes every byte before the output is saved or copied.
+    let mut output_image = out_diff
+        .as_ref()
+        .map(|_| unsafe { Image::new_uninit(width, height) });
 
     let result = interpret_diff(&img1, &img2, output_image.as_mut(), &opts)
         .map_err(|e| JsError::new(&e.to_string()))?;

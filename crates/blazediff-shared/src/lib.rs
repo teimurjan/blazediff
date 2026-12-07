@@ -58,6 +58,13 @@ pub use png_io::{
 #[cfg(feature = "codecs")]
 pub use qoi_io::{decode_qoi, load_qoi, load_qois, save_qoi};
 
+/// Byte length of a `width` × `height` RGBA8 buffer, or `None` when it does not fit in `usize`.
+pub fn rgba_len(width: u32, height: u32) -> Option<usize> {
+    (width as usize)
+        .checked_mul(height as usize)?
+        .checked_mul(4)
+}
+
 /// A decoded image: RGBA, 4 bytes per pixel, row-major.
 pub struct Image {
     pub data: Vec<u8>, // RGBA, 4 bytes/pixel
@@ -68,7 +75,7 @@ pub struct Image {
 impl Image {
     pub fn new(width: u32, height: u32) -> Self {
         Self {
-            data: vec![0u8; (width * height * 4) as usize],
+            data: vec![0u8; rgba_len(width, height).expect("image byte length overflows usize")],
             width,
             height,
         }
@@ -90,13 +97,17 @@ impl Image {
     /// allocations anyway, but tiny diffs (a few hundred KB) reuse arena memory
     /// whose contents are whatever the last call left behind — fine here,
     /// because the callers above respect the "identical → don't read" contract.
-    pub fn new_uninit(width: u32, height: u32) -> Self {
-        let size = (width as usize) * (height as usize) * 4;
+    ///
+    /// # Safety
+    ///
+    /// `data` starts uninitialized. The caller must write every byte before
+    /// reading any of it, and must not hand the image to code that might read
+    /// it first.
+    pub unsafe fn new_uninit(width: u32, height: u32) -> Self {
+        let size = rgba_len(width, height).expect("image byte length overflows usize");
         let mut data: Vec<u8> = Vec::with_capacity(size);
-        // SAFETY: the new length matches the capacity we just reserved, the
-        // element type (`u8`) has no validity requirements, and every byte
-        // of this allocation is overwritten before being read on every
-        // non-identical diff path. Identical-input callers skip the read.
+        // SAFETY: the length matches the reserved capacity; the caller writes
+        // every byte before reading it.
         unsafe {
             data.set_len(size);
         }
