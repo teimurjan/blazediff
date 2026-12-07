@@ -1,6 +1,6 @@
 {
 	"name": "@blazediff/core-native-linux-x64",
-	"version": "8.1.2",
+	"version": "8.1.3",
 	"description": "blazediff binary for Linux x64",
 	"main": "blazediff.node",
 	"os": [

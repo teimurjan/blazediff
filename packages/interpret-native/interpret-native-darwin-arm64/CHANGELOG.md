@@ -1,5 +1,7 @@
 # @blazediff/interpret-native-darwin-arm64
 
+## 7.1.2
+
 ## 7.1.1
 
 ## 7.1.0

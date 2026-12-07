@@ -1,5 +1,7 @@
 # @blazediff/ssim-native-win32-arm64
 
+## 6.2.2
+
 ## 6.2.1
 
 ## 6.2.0

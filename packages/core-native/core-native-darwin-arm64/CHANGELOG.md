@@ -1,5 +1,7 @@
 # @blazediff/bin-darwin-arm64
 
+## 8.1.3
+
 ## 8.1.2
 
 ## 8.1.1

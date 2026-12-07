@@ -1,5 +1,11 @@
 # @blazediff/rust-milo
 
+## 0.2.2
+
+### Patch Changes
+
+- be0d0bc: Depend on `blazediff-shared` 8.0.0, which enforces buffer bounds before its unsafe kernels.
+
 ## 0.2.1
 
 ### Patch Changes

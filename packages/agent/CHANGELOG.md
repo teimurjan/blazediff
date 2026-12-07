@@ -1,5 +1,12 @@
 # @blazediff/agent
 
+## 0.13.7
+
+### Patch Changes
+
+- @blazediff/core-native@8.1.3
+- @blazediff/interpret-native@7.1.2
+
 ## 0.13.6
 
 ### Patch Changes

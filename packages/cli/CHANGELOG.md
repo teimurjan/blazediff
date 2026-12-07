@@ -1,5 +1,13 @@
 # @blazediff/cli
 
+## 6.0.5
+
+### Patch Changes
+
+- @blazediff/core-native@8.1.3
+- @blazediff/core-wasm@8.1.3
+- @blazediff/interpret-native@7.1.2
+
 ## 6.0.4
 
 ### Patch Changes
