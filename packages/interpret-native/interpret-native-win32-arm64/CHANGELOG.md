@@ -1,5 +1,7 @@
 # @blazediff/interpret-native-win32-arm64
 
+## 7.1.2
+
 ## 7.1.1
 
 ## 7.1.0

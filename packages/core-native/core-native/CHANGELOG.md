@@ -1,5 +1,7 @@
 # @blazediff/core-native
 
+## 8.1.3
+
 ## 8.1.2
 
 ### Patch Changes
