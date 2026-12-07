@@ -265,9 +265,10 @@ fn diff(
         Err(failure) => return Ok(failure),
     };
     let same_size = img_a.width == img_b.width && img_a.height == img_b.height;
+    // SAFETY: the diff writes every byte before the output is saved or copied.
     let mut rendered = output
         .filter(|_| same_size)
-        .map(|_| Image::new_uninit(img_a.width, img_a.height));
+        .map(|_| unsafe { Image::new_uninit(img_a.width, img_a.height) });
     let result = diff_with(&img_a, &img_b, rendered.as_mut(), &options, false)
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
 

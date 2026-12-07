@@ -194,10 +194,11 @@ fn run(args: &Args) -> Result<DiffResult, Failure<'_>> {
         },
     };
 
+    // SAFETY: the diff writes every byte before the output is saved or copied.
     let mut output = args
         .output
         .as_ref()
-        .map(|_| Image::new_uninit(a.width, a.height));
+        .map(|_| unsafe { Image::new_uninit(a.width, a.height) });
     let result =
         diff_with(&a, &b, output.as_mut(), &options, false).map_err(|e| Failure::Error {
             message: format!("Diff failed: {}", e),

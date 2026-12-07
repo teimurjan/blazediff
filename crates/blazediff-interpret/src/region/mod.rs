@@ -3,7 +3,7 @@ mod morphology;
 
 use super::types::BoundingBox;
 use blazediff_shared::yiq::color_delta;
-use blazediff_shared::Image;
+use blazediff_shared::{rgba_len, Image};
 use label_extract::extract_labeled_regions;
 use morphology::morph_close;
 
@@ -52,7 +52,11 @@ pub struct ComponentInfo {
 
 /// Extract change mask from output image: a pixel is changed if it's not grayscale (R != G or R != B).
 pub fn extract_change_mask(output_data: &[u8], width: u32, height: u32) -> Vec<bool> {
-    let total = (width * height) as usize;
+    assert!(
+        rgba_len(width, height).is_some_and(|len| len <= output_data.len()),
+        "change mask source is shorter than {width}x{height} RGBA"
+    );
+    let total = width as usize * height as usize;
     let mut mask = vec![false; total];
 
     #[cfg(target_arch = "aarch64")]
@@ -413,6 +417,12 @@ mod tests {
         let data = vec![128, 128, 128, 255, 128, 128, 128, 255];
         let mask = extract_change_mask(&data, 2, 1);
         assert_eq!(mask, vec![false, false]);
+    }
+
+    #[test]
+    #[should_panic(expected = "shorter than 100x100")]
+    fn extract_change_mask_rejects_a_short_buffer() {
+        extract_change_mask(&[0u8; 4], 100, 100);
     }
 
     #[test]

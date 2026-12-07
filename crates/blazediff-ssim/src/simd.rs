@@ -306,7 +306,7 @@ const LANES: usize = <Vf32 as SimdF32>::LANES;
 /// accumulator skip a zeroing pass.
 #[inline]
 pub(crate) fn scale_into(out: &mut [f32], src: &[f32], scale: f32) {
-    debug_assert_eq!(out.len(), src.len());
+    assert_eq!(out.len(), src.len());
     let len = out.len();
     let scale_v = Vf32::splat(scale);
     let mut i = 0;
@@ -328,7 +328,7 @@ pub(crate) fn scale_into(out: &mut [f32], src: &[f32], scale: f32) {
 /// `acc[i] += src[i] * scale` — one convolution tap.
 #[inline]
 pub(crate) fn scale_add(acc: &mut [f32], src: &[f32], scale: f32) {
-    debug_assert_eq!(acc.len(), src.len());
+    assert_eq!(acc.len(), src.len());
     let len = acc.len();
     let scale_v = Vf32::splat(scale);
     let mut i = 0;
@@ -359,7 +359,7 @@ pub(crate) fn scale_add(acc: &mut [f32], src: &[f32], scale: f32) {
 #[inline]
 pub(crate) fn convolve_taps(src: &[f32], out: &mut [f32], kernel: &[f32]) {
     let len = out.len();
-    debug_assert!(src.len() + 1 >= len + kernel.len());
+    assert!(!kernel.is_empty() && src.len() + 1 >= len + kernel.len());
     let first = kernel[0];
     let first_v = Vf32::splat(first);
 
@@ -409,6 +409,16 @@ pub(crate) fn vertical_taps_combine(
 ) {
     const PLANES: usize = 5;
     let width = map.len();
+    let taps = kernel.len();
+    assert!(
+        taps > 0
+            && rows.len() >= taps
+            && cs_map.len() >= width
+            && rows[..taps].iter().all(|row| row + width <= plane_stride)
+            && PLANES
+                .checked_mul(plane_stride)
+                .is_some_and(|planes| planes <= ring.len())
+    );
     let first_v = Vf32::splat(kernel[0]);
     let c1_v = Vf32::splat(c1);
     let c2_v = Vf32::splat(c2);
@@ -487,7 +497,7 @@ pub(crate) fn square_and_cross(
     ab: &mut [f32],
 ) {
     let len = a.len();
-    debug_assert!(b.len() == len && a_sq.len() == len && b_sq.len() == len && ab.len() == len);
+    assert!(b.len() == len && a_sq.len() == len && b_sq.len() == len && ab.len() == len);
     let mut i = 0;
     while i + LANES <= len {
         // SAFETY: `i + LANES <= len` and every slice has `len` elements.
@@ -529,6 +539,9 @@ pub(crate) fn ssim_combine(
     map: &mut [f32],
 ) -> f64 {
     let len = map.len();
+    assert!([mu1, mu2, sigma1_sq, sigma2_sq, sigma12]
+        .iter()
+        .all(|plane| plane.len() == len));
     let c1_v = Vf32::splat(c1);
     let c2_v = Vf32::splat(c2);
     let two = Vf32::splat(2.0);

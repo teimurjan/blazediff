@@ -56,7 +56,7 @@ fn has_many_siblings_simd(image_u32: &[u32], x: u32, y: u32, width: u32) -> bool
 fn has_many_siblings_neon(image_u32: &[u32], x: u32, y: u32, width: u32) -> bool {
     use std::arch::aarch64::*;
 
-    let pos = (y * width + x) as usize;
+    let pos = y as usize * width as usize + x as usize;
     let val = image_u32[pos];
 
     unsafe {
@@ -114,7 +114,7 @@ fn has_many_siblings_neon(image_u32: &[u32], x: u32, y: u32, width: u32) -> bool
 unsafe fn has_many_siblings_sse(image_u32: &[u32], x: u32, y: u32, width: u32) -> bool {
     use std::arch::x86_64::*;
 
-    let pos = (y * width + x) as usize;
+    let pos = y as usize * width as usize + x as usize;
     let val = image_u32[pos];
     let center = _mm_set1_epi32(val as i32);
 
@@ -159,7 +159,7 @@ fn has_many_siblings_scalar(
     height: u32,
     initial_count: u32,
 ) -> bool {
-    let pos = (y * width + x) as usize;
+    let pos = y as usize * width as usize + x as usize;
     let val = image_u32[pos];
     let mut count = initial_count;
 
@@ -247,7 +247,7 @@ fn antialiased<const OVER_WHITE: bool>(image1: Px, image2: Px, x: u32, y: u32) -
     let x1 = (x + 1).min(width - 1);
     let y1 = (y + 1).min(height - 1);
 
-    let pos = (y * width + x) as usize;
+    let pos = y as usize * width as usize + x as usize;
     let center_pixel = a32[pos];
 
     // Start with 1 if on boundary

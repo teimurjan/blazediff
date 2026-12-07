@@ -1,7 +1,7 @@
 //! JPEG I/O via libjpeg-turbo (TurboJPEG API).
 
 use crate::turbojpeg_ffi::*;
-use crate::{Image, ImageError};
+use crate::{rgba_len, Image, ImageError};
 use memmap2::Mmap;
 use std::ffi::CStr;
 use std::fs::File;
@@ -28,6 +28,19 @@ unsafe fn get_tj_error(handle: tjhandle) -> String {
     } else {
         CStr::from_ptr(err_ptr).to_string_lossy().into_owned()
     }
+}
+
+fn too_large(width: u32, height: u32) -> ImageError {
+    ImageError::Jpeg(format!("{}x{} is too large", width, height))
+}
+
+fn rgba_layout(width: u32, height: u32) -> Result<(i32, usize), ImageError> {
+    let stride = width
+        .checked_mul(4)
+        .and_then(|stride| i32::try_from(stride).ok())
+        .ok_or_else(|| too_large(width, height))?;
+    let len = rgba_len(width, height).ok_or_else(|| too_large(width, height))?;
+    Ok((stride, len))
 }
 
 /// Load a JPEG image from file into RGBA format
@@ -61,11 +74,8 @@ pub fn decode_jpeg(file_data: &[u8]) -> Result<Image, ImageError> {
             return Err(ImageError::Jpeg("Invalid JPEG dimensions".into()));
         }
 
-        // Allocate output buffer (RGBA = 4 bytes per pixel)
-        let stride = (width * 4) as i32;
-        let buf_size = (stride as u32 * height) as usize;
-        let mut data: Vec<u8> = Vec::with_capacity(buf_size);
-        data.set_len(buf_size);
+        let (stride, buf_size) = rgba_layout(width, height)?;
+        let mut data = vec![0u8; buf_size];
 
         // Decompress to RGBA
         if tj3Decompress8(
@@ -99,6 +109,18 @@ pub fn load_jpegs<P1: AsRef<Path> + Sync, P2: AsRef<Path> + Sync>(
 
 /// Save an RGBA image as JPEG with specified quality
 pub fn save_jpeg<P: AsRef<Path>>(image: &Image, path: P, quality: u8) -> Result<(), ImageError> {
+    let (stride, expected) = rgba_layout(image.width, image.height)?;
+    if image.data.len() != expected {
+        return Err(ImageError::Jpeg(format!(
+            "image data is {} bytes, expected {} for {}x{}",
+            image.data.len(),
+            expected,
+            image.width,
+            image.height
+        )));
+    }
+    let width = i32::try_from(image.width).map_err(|_| too_large(image.width, image.height))?;
+    let height = i32::try_from(image.height).map_err(|_| too_large(image.width, image.height))?;
     unsafe {
         // Initialize compressor
         let handle = tj3Init(TJINIT_TJINIT_COMPRESS as i32);
@@ -123,14 +145,13 @@ pub fn save_jpeg<P: AsRef<Path>>(image: &Image, path: P, quality: u8) -> Result<
         // Compress
         let mut jpeg_buf: *mut u8 = ptr::null_mut();
         let mut jpeg_size: usize = 0;
-        let stride = (image.width * 4) as i32;
 
         if tj3Compress8(
             handle,
             image.data.as_ptr(),
-            image.width as i32,
+            width,
             stride,
-            image.height as i32,
+            height,
             TJPF_TJPF_RGBA,
             &mut jpeg_buf,
             &mut jpeg_size,
@@ -180,5 +201,28 @@ mod tests {
 
         // Clean up
         std::fs::remove_file(temp_path).ok();
+    }
+
+    #[test]
+    fn save_rejects_data_shorter_than_dimensions() {
+        let image = Image {
+            data: vec![],
+            width: 4096,
+            height: 4096,
+        };
+        let path = std::env::temp_dir().join("blazediff_short.jpg");
+        assert!(matches!(
+            save_jpeg(&image, &path, 90),
+            Err(ImageError::Jpeg(_))
+        ));
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn decode_layout_does_not_wrap_at_max_jpeg_dimensions() {
+        assert_eq!(
+            rgba_layout(65_500, 65_500).unwrap(),
+            (262_000, 17_161_000_000)
+        );
     }
 }

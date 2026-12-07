@@ -93,9 +93,10 @@ pub fn interpret_images(
     let (image1, image2) = load(&base_path, &compare_path)?;
     let opts = diff_options(&options);
 
+    // SAFETY: the diff writes every byte before the output is saved or copied.
     let mut output = diff_output
         .as_ref()
-        .map(|_| Image::new_uninit(image1.width, image1.height));
+        .map(|_| unsafe { Image::new_uninit(image1.width, image1.height) });
     let result = interpret_diff(&image1, &image2, output.as_mut(), &opts).map_err(interpret_err)?;
 
     if let (Some(path), Some(image)) = (&diff_output, &output) {

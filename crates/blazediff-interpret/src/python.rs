@@ -110,7 +110,8 @@ fn interpret_images(
     let (image1, image2) = load(base_path, compare_path)?;
     let options = diff_options(threshold, antialiasing);
 
-    let mut output = diff_output.map(|_| Image::new_uninit(image1.width, image1.height));
+    // SAFETY: the diff writes every byte before the output is saved or copied.
+    let mut output = diff_output.map(|_| unsafe { Image::new_uninit(image1.width, image1.height) });
     let result = interpret_diff(&image1, &image2, output.as_mut(), &options)?;
 
     if let (Some(path), Some(image)) = (diff_output, &output) {
