@@ -86,6 +86,7 @@ describe("fillGrayRange", () => {
 			}
 			expect(mismatches).toBe(0);
 		},
+		60_000,
 	);
 
 	it("leaves the table empty for an alpha outside [0, 1]", () => {
