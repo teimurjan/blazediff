@@ -3,7 +3,7 @@
 <a href="https://blazediff.dev">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/teimurjan/blazediff/main/assets/logo-dark.png">
-    <img alt="Logo'" src="https://raw.githubusercontent.com/teimurjan/blazediff/main/assets/logo-light.png">
+    <img alt="Logo'" src="https://raw.githubusercontent.com/teimurjan/blazediff/main/assets/logo-bright.png">
   </picture>
 </a>
 
