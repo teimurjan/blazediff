@@ -5,8 +5,6 @@ import { mlxLocalJudge } from "./local-moondream-3-9b-mlx";
 import { noneJudge } from "./none";
 import type { Judge, JudgeBackend, LocalModel } from "./types";
 
-export type { ApplyJudgmentsResult } from "./apply";
-export { applyJudgments } from "./apply";
 export type { JudgmentRequest } from "./persist";
 export { signatureOf, writeJudgments } from "./persist";
 export type {

@@ -1,7 +1,6 @@
 import type { BoundingBox } from "@blazediff/interpret-native";
 import type { Browser, BrowserContext, Page } from "playwright";
 import type { Verdict } from "./diff/verdict";
-import type { JudgeBackend } from "./judge/types";
 
 export const STABILITY_HOOKS_VERSION = 1;
 
@@ -101,6 +100,8 @@ export interface DiscoveryConfig {
 	/** group size at which sampling kicks in (default 5) */
 	sampleThreshold?: number;
 }
+
+export type JudgeBackend = "none" | "agent" | "local";
 
 export interface AgentConfig {
 	devServer: DevServerConfig | null;

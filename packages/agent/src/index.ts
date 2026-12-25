@@ -29,7 +29,6 @@ export {
 	resolveHarnessFile,
 } from "./harness/loader";
 export type {
-	ApplyJudgmentsResult,
 	Judge,
 	JudgeBackend,
 	JudgeInput,
@@ -37,7 +36,9 @@ export type {
 	JudgmentRequest,
 	JudgmentRequestRegion,
 } from "./judge";
-export { applyJudgments, resolveJudge } from "./judge";
+export { resolveJudge } from "./judge";
+export type { ApplyJudgmentsResult } from "./judge/apply";
+export { applyJudgments } from "./judge/apply";
 export { loadManifest, saveManifest } from "./manifest";
 export { paths } from "./paths";
 export { readReport, writeReport } from "./report/json";
