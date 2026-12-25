@@ -9,8 +9,14 @@
  * This implementation matches the original MATLAB implementation exactly.
  */
 
+import {
+	convolveSeparableSymmetric,
+	createGaussianWindow1D,
+	downsampleImages,
+} from "./filters";
 import { checkPair } from "./image";
 import rgbaToGrayscale from "./rgba-to-grayscale";
+import { fillSsimMap } from "./ssim-map";
 import type { Image, SsimOptions, SsimResult } from "./types";
 
 export type {
@@ -111,6 +117,7 @@ function msssimScore(a: Image, b: Image, options: SsimOptions): number {
 				gray2,
 				currentWidth,
 				currentHeight,
+				2,
 			);
 			gray1 = downsampled.img1;
 			gray2 = downsampled.img2;
@@ -164,9 +171,6 @@ function msssimScore(a: Image, b: Image, options: SsimOptions): number {
 	}
 }
 
-// Cache for Gaussian window (reused across all scales)
-const gaussianWindow1DCache = new Map<string, Float32Array>();
-
 /**
  * Compute SSIM at a single scale with separable convolution
  * Returns both MSSIM (full) and MCS (contrast-structure only)
@@ -187,7 +191,7 @@ function computeSsimAtScale(
 	const c2 = (k2 * L) ** 2;
 
 	// Get cached 1D Gaussian window for separable convolution
-	const window1d = getCachedGaussianWindow1D(windowSize, 1.5);
+	const window1d = createGaussianWindow1D(windowSize, 1.5);
 
 	// Allocate output arrays once
 	const mu1 = new Float32Array(width * height);
@@ -299,217 +303,6 @@ function computeSsimAtScale(
 		mcs: mcsSum / mu1.length,
 		ssimMap,
 	};
-}
-
-/**
- * Get or create cached 1D Gaussian window
- */
-function getCachedGaussianWindow1D(size: number, sigma: number): Float32Array {
-	const cacheKey = `${size}_${sigma}`;
-	let cached = gaussianWindow1DCache.get(cacheKey);
-
-	if (!cached) {
-		cached = createGaussianWindow1D(size, sigma);
-		gaussianWindow1DCache.set(cacheKey, cached);
-	}
-
-	return cached;
-}
-
-/**
- * Create a 1D Gaussian window for separable convolution
- */
-function createGaussianWindow1D(size: number, sigma: number): Float32Array {
-	const window = new Float32Array(size);
-	const center = (size - 1) / 2;
-	const twoSigmaSquared = 2 * sigma * sigma;
-	let sum = 0;
-
-	for (let i = 0; i < size; i++) {
-		const d = i - center;
-		const value = Math.exp(-(d * d) / twoSigmaSquared);
-		window[i] = value;
-		sum += value;
-	}
-
-	// Normalize
-	for (let i = 0; i < size; i++) {
-		window[i] /= sum;
-	}
-
-	return window;
-}
-
-/**
- * Separable 2D convolution with symmetric padding (for MS-SSIM)
- * Same output size as input ('same' mode)
- * Optimized for Gaussian filtering
- */
-function convolveSeparableSymmetric(
-	input: Float32Array,
-	output: Float32Array,
-	temp: Float32Array,
-	width: number,
-	height: number,
-	kernel1d: Float32Array,
-	kernelSize: number,
-): void {
-	const pad = Math.floor(kernelSize / 2);
-
-	// Step 1: Horizontal convolution with symmetric padding
-	for (let y = 0; y < height; y++) {
-		const rowStart = y * width;
-
-		for (let x = 0; x < width; x++) {
-			let sum = 0;
-
-			for (let k = 0; k < kernelSize; k++) {
-				let sx = x + k - pad;
-
-				// Symmetric padding
-				if (sx < 0) sx = -sx;
-				else if (sx >= width) sx = 2 * width - sx - 2;
-				sx = Math.max(0, Math.min(width - 1, sx));
-
-				sum += input[rowStart + sx] * kernel1d[k];
-			}
-
-			temp[rowStart + x] = sum;
-		}
-	}
-
-	// Step 2: Vertical convolution with symmetric padding
-	for (let y = 0; y < height; y++) {
-		for (let x = 0; x < width; x++) {
-			let sum = 0;
-
-			for (let k = 0; k < kernelSize; k++) {
-				let sy = y + k - pad;
-
-				// Symmetric padding
-				if (sy < 0) sy = -sy;
-				else if (sy >= height) sy = 2 * height - sy - 2;
-				sy = Math.max(0, Math.min(height - 1, sy));
-
-				sum += temp[sy * width + x] * kernel1d[k];
-			}
-
-			output[y * width + x] = sum;
-		}
-	}
-}
-
-/**
- * Downsample images by 2x using a 2x2 averaging filter
- * Matches MATLAB's: imfilter(img, ones(2)/4, 'symmetric', 'same') then subsample by 2
- * Uses separable convolution: ones(2,2)/4 = ones(2,1)/2 * ones(1,2)/2
- */
-function downsampleImages(
-	img1: Float32Array,
-	img2: Float32Array,
-	width: number,
-	height: number,
-): { img1: Float32Array; img2: Float32Array; width: number; height: number } {
-	// Create 1D averaging filter for separable convolution: [0.5, 0.5]
-	const filter1d = new Float32Array([0.5, 0.5]);
-
-	// Allocate buffers for filtered images
-	const filtered1 = new Float32Array(width * height);
-	const filtered2 = new Float32Array(width * height);
-	const temp1 = new Float32Array(width * height);
-	const temp2 = new Float32Array(width * height);
-
-	// Apply separable 2×2 averaging filter to both images
-	convolveSeparableSymmetric(
-		img1,
-		filtered1,
-		temp1,
-		width,
-		height,
-		filter1d,
-		2,
-	);
-	convolveSeparableSymmetric(
-		img2,
-		filtered2,
-		temp2,
-		width,
-		height,
-		filter1d,
-		2,
-	);
-
-	// Subsample by 2 (take every other pixel starting from 0)
-	const newWidth = Math.floor(width / 2);
-	const newHeight = Math.floor(height / 2);
-	const downsampled1 = new Float32Array(newWidth * newHeight);
-	const downsampled2 = new Float32Array(newWidth * newHeight);
-
-	for (let y = 0; y < newHeight; y++) {
-		for (let x = 0; x < newWidth; x++) {
-			const srcIdx = y * 2 * width + x * 2;
-			const dstIdx = y * newWidth + x;
-			downsampled1[dstIdx] = filtered1[srcIdx];
-			downsampled2[dstIdx] = filtered2[srcIdx];
-		}
-	}
-
-	return {
-		img1: downsampled1,
-		img2: downsampled2,
-		width: newWidth,
-		height: newHeight,
-	};
-}
-
-/**
- * Fill output buffer with SSIM map as grayscale image
- * Maps SSIM values (0-1) to grayscale (0-255)
- *
- * The SSIM map is at a different resolution than the original image due to convolution,
- * so we need to upscale it back to the original dimensions.
- *
- * @param output - Output buffer (RGBA format)
- * @param ssimMap - SSIM values from the finest scale
- * @param mapWidth - Width of SSIM map (after convolution)
- * @param mapHeight - Height of SSIM map (after convolution)
- * @param imageWidth - Original image width
- * @param imageHeight - Original image height
- */
-function fillSsimMap(
-	output: Uint8ClampedArray | Uint8Array,
-	ssimMap: Float32Array,
-	mapWidth: number,
-	mapHeight: number,
-	imageWidth: number,
-	imageHeight: number,
-): void {
-	// The SSIM map is smaller than the original image because of convolution
-	// We need to map each SSIM value to the corresponding region in the output
-
-	// Calculate scaling factors
-	const scaleX = imageWidth / mapWidth;
-	const scaleY = imageHeight / mapHeight;
-
-	for (let y = 0; y < imageHeight; y++) {
-		for (let x = 0; x < imageWidth; x++) {
-			// Map output pixel to SSIM map coordinate
-			const mapX = Math.min(Math.floor(x / scaleX), mapWidth - 1);
-			const mapY = Math.min(Math.floor(y / scaleY), mapHeight - 1);
-
-			const ssimValue = ssimMap[mapY * mapWidth + mapX];
-
-			// Map SSIM (0-1) to grayscale (0-255)
-			// Clamp to valid range in case of numerical issues
-			const gray = Math.floor(Math.max(0, Math.min(1, ssimValue)) * 255);
-
-			const idx = (y * imageWidth + x) * 4;
-			output[idx] = gray; // R
-			output[idx + 1] = gray; // G
-			output[idx + 2] = gray; // B
-			output[idx + 3] = 255; // A
-		}
-	}
 }
 
 export default msssim;
