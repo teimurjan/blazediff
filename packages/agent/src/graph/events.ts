@@ -1,4 +1,15 @@
-import type { RunEvent } from ".";
+import type { CheckReport, CheckResult } from "../types";
+import type { JudgmentInterrupt } from "./interrupt";
+
+export type RunEvent =
+	| { type: "capturing"; entryId: string; url: string }
+	| { type: "captured"; entryId: string }
+	| { type: "capture-complete"; captured: number; total: number }
+	| { type: "diffing"; entryId: string; url: string }
+	| { type: "result"; result: CheckResult }
+	| { type: "judging"; entryId: string; url: string }
+	| { type: "interrupt"; interrupt: JudgmentInterrupt }
+	| { type: "report"; report: CheckReport };
 
 /**
  * Out-of-band progress sink. LangGraph's `updates` stream only surfaces a node's

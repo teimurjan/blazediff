@@ -17,7 +17,7 @@ import { writeReport } from "../report/json";
 import { writeJunit } from "../report/junit";
 import type { CheckReport, CheckResult, Manifest } from "../types";
 import { FsCheckpointSaver } from "./checkpoint";
-import { emitEvent, setEventSink } from "./events";
+import { emitEvent, type RunEvent, setEventSink } from "./events";
 import type { JudgmentInterrupt } from "./interrupt";
 import { makeCaptureNode } from "./nodes/capture";
 import { makeDiffNode } from "./nodes/diff";
@@ -31,17 +31,9 @@ import {
 	type GraphStateType,
 } from "./state";
 
-export type ResumeMap = Record<string, Verdict>;
+export type { RunEvent };
 
-export type RunEvent =
-	| { type: "capturing"; entryId: string; url: string }
-	| { type: "captured"; entryId: string }
-	| { type: "capture-complete"; captured: number; total: number }
-	| { type: "diffing"; entryId: string; url: string }
-	| { type: "result"; result: CheckResult }
-	| { type: "judging"; entryId: string; url: string }
-	| { type: "interrupt"; interrupt: JudgmentInterrupt }
-	| { type: "report"; report: CheckReport };
+export type ResumeMap = Record<string, Verdict>;
 
 export interface RunOptions {
 	baseUrl?: string;

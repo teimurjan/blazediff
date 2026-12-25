@@ -2,7 +2,7 @@ import type { Command } from "commander";
 import { loadConfig, resolveBaseUrl } from "../../config";
 import { DEFAULT_READY_TIMEOUT_MS, DEFAULT_THRESHOLD } from "../../defaults";
 import { type RunEvent, runGraph } from "../../graph";
-import { type ApplyJudgmentsResult, applyJudgments } from "../../judge";
+import { type ApplyJudgmentsResult, applyJudgments } from "../../judge/apply";
 import { paths } from "../../paths";
 import {
 	isPortOpen,

@@ -1,5 +1,5 @@
 import type { Verdict } from "../diff/verdict";
-import type { ManifestEntry, RegionSummary } from "../types";
+import type { JudgeBackend, ManifestEntry, RegionSummary } from "../types";
 
 export interface JudgeInput {
 	entry: ManifestEntry;
@@ -57,7 +57,7 @@ export interface Judge {
 	warmup?(): Promise<void>;
 }
 
-export type JudgeBackend = "none" | "agent" | "local";
+export type { JudgeBackend };
 
 /**
  * Which model the `local` judge reads regions with. The ONNX model runs
