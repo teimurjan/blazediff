@@ -6,6 +6,7 @@ import type {
 	RenderOptions,
 	Rgb,
 } from "@blazediff/core";
+import { getCodec } from "./_codec";
 
 export type DiffFn = (
 	a: Image,
@@ -89,22 +90,6 @@ export function parseRGB(colorStr: string): Rgb {
 	}
 	return [parts[0], parts[1], parts[2]];
 }
-
-export const getCodec = async (codec?: string) => {
-	if (!codec || codec === "pngjs") {
-		const { default: c } = await import("@blazediff/codec-pngjs");
-		return c;
-	}
-	if (codec === "sharp") {
-		const { default: c } = await import("@blazediff/codec-sharp");
-		return c;
-	}
-	if (codec === "jsquash-png") {
-		const { default: c } = await import("@blazediff/codec-jsquash-png");
-		return c;
-	}
-	throw new Error(`Unknown codec: ${codec}`);
-};
 
 /** One byte per pixel: 1 where the mask image is not black. */
 export async function loadMask(
