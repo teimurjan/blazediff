@@ -68,7 +68,7 @@ In CI, one verb:
 Or skip the agent entirely and diff files you already have:
 
 ```bash
-blazediff-cli baseline.png current.png diff.png --threshold 0.1
+blazediff-cli baseline.png current.png -o diff.png --threshold 0.1
 ```
 
 Exit code `0` means match, `1` means differences, `2` means error. That is enough

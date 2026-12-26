@@ -106,6 +106,14 @@ Integral image-based SSIM implementation for faster computation.
 blazediff-cli hitchhikers-ssim image1.png image2.png [options]
 ```
 
+**Options:**
+- `-o, --output <path>` - Output path for SSIM map visualization
+- `--window-size <num>` - Window size (default: 11)
+- `--window-stride <num>` - Window stride (default: window size)
+- `--no-cov-pooling` - Use mean pooling instead of CoV pooling
+- `--codec <name>` - Specify codec to use (pngjs, sharp, jsquash-png)
+- `-h, --help` - Show help message
+
 ### `interpret` - What changed, not just where
 Structured region analysis: each change gets a type, a shape, a position and the
 statistics behind them. Every other command answers *where* pixels differ or
@@ -134,40 +142,35 @@ The metric sources locate regions by thresholding a similarity map, so their box
 are as coarse as that map's grid. The numbers are not: every box is refined against
 the source pixels first, so pixel counts stay per-pixel.
 
-Exits 0 when nothing actionable changed, 1 when it did, 2 on error.
+`--json` output follows a `completed in:` line, so drop the first line before you parse it.
+
+Exits 0 when nothing actionable changed and 1 when it did. Errors exit 2, except an unknown option or a missing image path, which exit 1.
 
 ## Examples
 
 ```bash
 # Native binary diff (default, fastest)
-blazediff-cli image1.png image2.png diff.png
-blazediff-cli core-native image1.png image2.png diff.png -t 0.05 -a
+blazediff-cli image1.png image2.png -o diff.png
+blazediff-cli core-native image1.png image2.png -o diff.png -t 0.05 --no-antialiasing
 
-# JavaScript pixel diff (more options)
+# JavaScript pixel diff
 blazediff-cli core image1.png image2.png -o diff.png -t 0.05
 
-# GMSD similarity metric
-blazediff-cli gmsd image1.png image2.png
+# Use the sharp codec, for example to read JPEG
+blazediff-cli core image1.jpg image2.jpg --codec sharp
+
+# Metrics, with an optional map image
 blazediff-cli gmsd image1.png image2.png -o gms-map.png
+blazediff-cli ssim image1.png image2.png -o ssim-map.png
+blazediff-cli msssim image1.png image2.png -o msssim-map.png
 
 # Describe what changed
 blazediff-cli interpret image1.png image2.png
 blazediff-cli interpret image1.png image2.png --source ms-ssim
 blazediff-cli interpret image1.png image2.png --json
-
-# SSIM structural similarity
-blazediff-cli ssim image1.png image2.png
-blazediff-cli ssim image1.png image2.png -o ssim-map.png
-
-# MS-SSIM multi-scale similarity
-blazediff-cli msssim image1.png image2.png
-blazediff-cli msssim image1.png image2.png -o msssim-map.png
-
-# Use Sharp codec for better performance (core/gmsd/ssim)
-blazediff-cli core image1.jpg image2.jpg --codec sharp
 ```
 
-## Codecs (for `core`, `gmsd`, `ssim`, `msssim`)
+## Codecs (for `core`, `core-wasm`, `gmsd` and the SSIM commands)
 
 - **pngjs** (default) - Pure JavaScript, works everywhere. Supports PNG only.
 - **sharp** - Native bindings, significantly faster. Supports PNG and JPEG.
@@ -175,11 +178,15 @@ blazediff-cli core image1.jpg image2.jpg --codec sharp
 
 ## Exit Codes
 
-### core-native/core Mode
+### `core-native`, `core`, `core-wasm`
 - `0` - Images are identical
-- `1` - Images have differences
+- `1` - Images differ, or their dimensions do not match
 - `2` - Error (file not found, invalid format, etc.)
 
-### GMSD, SSIM, MS-SSIM Modes
-- `0` - Images are highly similar (score >= 0.95)
-- `1` - Images have noticeable differences (score < 0.95) or error occurred
+### `ssim`, `msssim`, `hitchhikers-ssim`, `gmsd`
+- `0` - Score is 0.95 or more
+- `1` - Score is below 0.95, or an error occurred
+
+A GMSD score is 0 for identical images and grows with the difference, but `gmsd` applies the same check. Identical images exit `1`, so gate on the printed score, not on the exit code.
+
+For `interpret`, see [its section](#interpret---what-changed-not-just-where).

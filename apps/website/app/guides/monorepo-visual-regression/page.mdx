@@ -93,7 +93,7 @@ For files you already have - a design-token render, a chart snapshot, a canvas
 export - the plain CLI is enough:
 
 ```bash
-blazediff-cli baseline.png current.png diff.png --threshold 0.05 --antialiasing
+blazediff-cli baseline.png current.png -o diff.png --threshold 0.05
 ```
 
 | Exit code | Meaning        |
@@ -115,7 +115,7 @@ One CLI, several algorithms. Pick per package rather than forcing one on the rep
 | `blazediff-cli hitchhikers-ssim` | Score, higher is better      | Large batches, ~4x faster than SSIM  |
 
 Knobs on the pixel path are `--threshold` (per-pixel color distance, `0`-`1`) and
-`--antialiasing` (ignore smoothed-edge pixels). Details in
+`--no-antialiasing` (count smoothed-edge pixels, which are skipped by default). Details in
 [choosing a metric](/docs/metrics/choosing-a-metric).
 
 ## In component tests
