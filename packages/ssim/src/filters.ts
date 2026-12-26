@@ -35,9 +35,19 @@ export function createGaussianWindow1D(
 }
 
 /**
+ * Mirror an index that fell outside [0, size) back inside (symmetric padding),
+ * clamped for kernels wider than the image
+ */
+function mirrorIndex(i: number, size: number): number {
+	const mirrored = i < 0 ? -i : i >= size ? 2 * size - i - 2 : i;
+	return Math.max(0, Math.min(size - 1, mirrored));
+}
+
+/**
  * Downsample images by factor f using separable averaging filter
- * Optimized version using 1D convolutions: faster and uses less memory
  * Matches MATLAB's: imfilter(img, ones(f,f)/f^2, 'symmetric', 'same') then subsample
+ *
+ * Only the samples that survive the subsampling are filtered.
  */
 export function downsampleImages(
 	img1: Float32Array,
@@ -46,45 +56,59 @@ export function downsampleImages(
 	height: number,
 	f: number,
 ): { img1: Float32Array; img2: Float32Array; width: number; height: number } {
-	// Create 1D averaging filter (separable: ones(f,f)/f^2 = ones(f,1)/f * ones(1,f)/f)
-	const filter1d = new Float32Array(f);
-	const filterValue = 1 / f;
-	for (let i = 0; i < f; i++) {
-		filter1d[i] = filterValue;
-	}
-
-	// Shared temporary buffer for separable convolution (reused for both images)
-	const temp = new Float32Array(width * height);
-
-	// Apply separable filter to img1
-	const filtered1 = new Float32Array(width * height);
-	convolveSeparableSymmetric(img1, filtered1, temp, width, height, filter1d, f);
-
-	// Reuse temp buffer for img2 filtering
-	const filtered2 = new Float32Array(width * height);
-	convolveSeparableSymmetric(img2, filtered2, temp, width, height, filter1d, f);
-
-	// Subsample by f
 	const newWidth = Math.floor(width / f);
 	const newHeight = Math.floor(height / f);
-	const downsampled1 = new Float32Array(newWidth * newHeight);
-	const downsampled2 = new Float32Array(newWidth * newHeight);
 
-	for (let y = 0; y < newHeight; y++) {
-		const srcRowStart = y * f * width;
-		const dstRowStart = y * newWidth;
-		for (let x = 0; x < newWidth; x++) {
-			downsampled1[dstRowStart + x] = filtered1[srcRowStart + x * f];
-			downsampled2[dstRowStart + x] = filtered2[srcRowStart + x * f];
-		}
-	}
+	// Shared temporary buffer for the horizontal pass (reused for both images)
+	const temp = new Float32Array(newWidth * height);
 
 	return {
-		img1: downsampled1,
-		img2: downsampled2,
+		img1: downsample(img1, temp, width, height, f),
+		img2: downsample(img2, temp, width, height, f),
 		width: newWidth,
 		height: newHeight,
 	};
+}
+
+function downsample(
+	input: Float32Array,
+	temp: Float32Array,
+	width: number,
+	height: number,
+	f: number,
+): Float32Array {
+	const newWidth = Math.floor(width / f);
+	const newHeight = Math.floor(height / f);
+	const output = new Float32Array(newWidth * newHeight);
+	const pad = Math.floor(f / 2);
+	// Separable filter: ones(f,f)/f^2 = ones(f,1)/f * ones(1,f)/f, in float32
+	const weight = Math.fround(1 / f);
+
+	// Horizontal pass, at the sampled columns only
+	for (let y = 0; y < height; y++) {
+		const rowStart = y * width;
+		for (let x = 0; x < newWidth; x++) {
+			let sum = 0;
+			for (let k = 0; k < f; k++) {
+				sum += input[rowStart + mirrorIndex(x * f + k - pad, width)] * weight;
+			}
+			temp[y * newWidth + x] = sum;
+		}
+	}
+
+	// Vertical pass, at the sampled rows only
+	for (let y = 0; y < newHeight; y++) {
+		for (let x = 0; x < newWidth; x++) {
+			let sum = 0;
+			for (let k = 0; k < f; k++) {
+				const sy = mirrorIndex(y * f + k - pad, height);
+				sum += temp[sy * newWidth + x] * weight;
+			}
+			output[y * newWidth + x] = sum;
+		}
+	}
+
+	return output;
 }
 
 /**
@@ -108,16 +132,17 @@ export function convolveSeparableSymmetric(
 
 		for (let x = 0; x < width; x++) {
 			let sum = 0;
+			const first = x - pad;
 
-			for (let k = 0; k < kernelSize; k++) {
-				let sx = x + k - pad;
-
-				// Symmetric padding
-				if (sx < 0) sx = -sx;
-				else if (sx >= width) sx = 2 * width - sx - 2;
-				sx = Math.max(0, Math.min(width - 1, sx));
-
-				sum += input[rowStart + sx] * kernel1d[k];
+			if (first >= 0 && first + kernelSize <= width) {
+				// Interior: the whole window is inside the row
+				for (let k = 0; k < kernelSize; k++) {
+					sum += input[rowStart + first + k] * kernel1d[k];
+				}
+			} else {
+				for (let k = 0; k < kernelSize; k++) {
+					sum += input[rowStart + mirrorIndex(first + k, width)] * kernel1d[k];
+				}
 			}
 
 			temp[rowStart + x] = sum;
@@ -125,19 +150,18 @@ export function convolveSeparableSymmetric(
 	}
 
 	// Step 2: Vertical convolution with symmetric padding
+	const rowStarts = new Int32Array(kernelSize);
 	for (let y = 0; y < height; y++) {
+		// The padded rows are the same for every column
+		for (let k = 0; k < kernelSize; k++) {
+			rowStarts[k] = mirrorIndex(y + k - pad, height) * width;
+		}
+
 		for (let x = 0; x < width; x++) {
 			let sum = 0;
 
 			for (let k = 0; k < kernelSize; k++) {
-				let sy = y + k - pad;
-
-				// Symmetric padding
-				if (sy < 0) sy = -sy;
-				else if (sy >= height) sy = 2 * height - sy - 2;
-				sy = Math.max(0, Math.min(height - 1, sy));
-
-				sum += temp[sy * width + x] * kernel1d[k];
+				sum += temp[rowStarts[k] + x] * kernel1d[k];
 			}
 
 			output[y * width + x] = sum;
