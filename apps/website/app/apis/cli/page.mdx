@@ -23,7 +23,7 @@ npm install --save-dev @blazediff/cli
 ### Using npx
 
 ```sh npm2yarn
-npx blazediff-cli image1.png image2.png -o diff.png
+npx @blazediff/cli image1.png image2.png -o diff.png
 ```
 
 ## Available Commands
@@ -132,6 +132,7 @@ Options:
 
 ```bash
 $ blazediff-cli interpret image1.png image2.png --json
+completed in: 4.99ms
 {
   "summary": "Moderate visual change detected (1.87% of image, 4 regions).\n...",
   "severity": "Medium",
@@ -144,7 +145,9 @@ $ blazediff-cli interpret image1.png image2.png --json
 
 - `0` - Nothing actionable changed
 - `1` - Change detected
-- `2` - Error
+- `2` - Error, except an unknown option or a missing image path, which exit `1`
+
+Drop the `completed in:` line before you parse the JSON.
 
 </Tabs.Tab>
 
@@ -209,7 +212,7 @@ fi
 
 ### `blazediff-cli gmsd`
 
-GMSD (Gradient Magnitude Similarity Deviation) perceptual quality assessment. Returns a similarity score from 0-1.
+GMSD (Gradient Magnitude Similarity Deviation) perceptual quality assessment. The score is a deviation: 0 for identical images, higher for more different ones.
 
 #### Basic Usage
 
@@ -231,28 +234,26 @@ blazediff-cli gmsd <image1> <image2> [options]
 Options:
   -o, --output <path>      Output GMS map image path
   --downsample <n>         Downsample factor (0 or 1, default: 0)
+  --gmsd-c <n>             Stability constant (default: 170)
+  --codec <name>           Codec to use (pngjs, sharp, jsquash-png)
   -h, --help              Display help
 ```
 
 #### Output
 
-Prints the GMSD score (lower = more similar):
+Prints the timing, the dimensions and a `similarity score:` line with the GMSD score. The legend on that line says `1=identical`, but `0` is identical:
 - `0.0` - Images are identical
 - `0.0-0.05` - Very low difference
 - `0.05-0.15` - Low difference
 - `0.15-0.35` - Moderate difference
 - `>0.35` - High difference
 
-#### Example
+#### Exit Codes
 
-```bash
-$ blazediff-cli gmsd reference.png test.png
-GMSD: 0.0234
+- `0` - Score is 0.95 or more
+- `1` - Score is below 0.95, or an error occurred
 
-$ blazediff-cli gmsd reference.png test.png --output gms-map.png
-GMSD: 0.0234
-GMS map saved to: gms-map.png
-```
+Identical images score `0` and so exit `1`. Gate on the printed score, not on the exit code.
 
 </Tabs.Tab>
 
@@ -281,9 +282,7 @@ blazediff-cli ssim <image1> <image2> [options]
 
 Options:
   -o, --output <path>      Output SSIM map image path
-  --window-size <n>        Gaussian window size (default: 11)
-  --k1 <n>                 Algorithm parameter (default: 0.01)
-  --k2 <n>                 Algorithm parameter (default: 0.03)
+  --codec <name>           Codec to use (pngjs, sharp, jsquash-png)
   -h, --help              Display help
 ```
 
@@ -297,16 +296,12 @@ Prints the SSIM score (higher = more similar):
 - `0.80-0.90` - Fair similarity
 - `<0.80` - Poor similarity
 
-#### Example
+#### Exit Codes
 
-```bash
-$ blazediff-cli ssim reference.png test.png
-SSIM: 0.9876
+`msssim` and `hitchhikers-ssim` use the same codes.
 
-$ blazediff-cli ssim reference.png test.png --output ssim-map.png --window-size 8
-SSIM: 0.9823
-SSIM map saved to: ssim-map.png
-```
+- `0` - Score is 0.95 or more
+- `1` - Score is below 0.95, or an error occurred
 
 </Tabs.Tab>
 
@@ -335,18 +330,11 @@ blazediff-cli msssim <image1> <image2> [options]
 
 Options:
   -o, --output <path>      Output SSIM map at finest scale
-  --window-size <n>        Gaussian window size (default: 11)
-  --scales <n>             Number of scales (default: 5)
-  --method <type>          Aggregation method: product or sum (default: product)
+  --codec <name>           Codec to use (pngjs, sharp, jsquash-png)
   -h, --help              Display help
 ```
 
 Prints the MS-SSIM score (higher = more similar, same scale as SSIM).
-
-```bash
-$ blazediff-cli msssim reference.png test.png
-MS-SSIM: 0.9912
-```
 
 </Tabs.Tab>
 
@@ -378,17 +366,11 @@ Options:
   --window-size <n>        Rectangular window size (default: 11)
   --window-stride <n>      Window stride (default: window-size)
   --no-cov-pooling         Disable CoV pooling (use mean pooling)
-  --k1 <n>                 Algorithm parameter (default: 0.01)
-  --k2 <n>                 Algorithm parameter (default: 0.03)
+  --codec <name>           Codec to use (pngjs, sharp, jsquash-png)
   -h, --help              Display help
 ```
 
 Prints the SSIM score (higher = more similar, same scale as SSIM). CoV pooling is enabled by default.
-
-```bash
-$ blazediff-cli hitchhikers-ssim reference.png test.png
-SSIM: 0.9597
-```
 
 </Tabs.Tab>
 </Tabs>
