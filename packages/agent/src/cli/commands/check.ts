@@ -11,13 +11,13 @@ import {
 	stopServer,
 } from "../../server/lifecycle";
 import type { AgentConfig, CheckReport } from "../../types";
+import { relPath } from "../../util/theme";
 import { parseJudge, parseLocalModel, slimReport } from "../check-output";
 import type { Output } from "../output";
 import { parsePositiveInteger, parseThreshold } from "../parsers";
 import { checkSummary } from "../render/check";
 import { createProgress } from "../render/progress";
 import { createDevServerProgress } from "../render/server";
-import { relPath } from "../render/theme";
 
 interface Opts {
 	baseUrl?: string;

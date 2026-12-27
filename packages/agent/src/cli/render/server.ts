@@ -1,5 +1,5 @@
+import { bold, dim, pc, relPath } from "../../util/theme";
 import type { Output } from "../output";
-import { bold, dim, pc, relPath } from "./theme";
 
 const SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const INTERACTIVE_REFRESH_MS = 80;

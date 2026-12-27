@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { Command, END, Send, START, StateGraph } from "@langchain/langgraph";
 import { closeBrowser } from "../browser/launch";
-import { ensureGitignore } from "../cli/gitignore";
 import { cpuCores, DEFAULT_LOCAL_MODEL, defaultConcurrency } from "../defaults";
 import type { Verdict } from "../diff/verdict";
+import { ensureGitignore } from "../gitignore";
 import {
 	type JudgeBackend,
 	type LocalModel,

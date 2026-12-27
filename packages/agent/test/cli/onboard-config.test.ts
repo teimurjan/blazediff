@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { chooseDevScript } from "../../src/cli/onboard-config";
 import type { DevScriptCandidate } from "../../src/introspect/package";
-import { chooseDevScript } from "../../src/onboard/config";
 
 const candidate = (name: string): DevScriptCandidate => ({
 	name,

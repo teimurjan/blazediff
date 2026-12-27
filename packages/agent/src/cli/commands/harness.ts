@@ -12,8 +12,8 @@ import {
 } from "../../harness/template";
 import { paths } from "../../paths";
 import type { AgentConfig } from "../../types";
+import { bold, dim, relPath } from "../../util/theme";
 import type { Output } from "../output";
-import { bold, dim, relPath } from "../render/theme";
 
 interface RecordOpts {
 	url?: string;
