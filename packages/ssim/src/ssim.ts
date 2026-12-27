@@ -32,6 +32,7 @@ export type {
  * @param b - Second image, the same size as `a`
  * @param options - Window, stability constants, bit depth and an optional map `output`
  * @returns The pooled score (0-1, 1 when identical), or `dimension-mismatch`
+ * @throws {RangeError} When a side of the images is shorter than `windowSize`
  *
  * @example
  * ```typescript
@@ -83,6 +84,12 @@ function ssimScore(a: Image, b: Image, options: SsimOptions): number {
 		currentWidth = downsampled.width;
 		currentHeight = downsampled.height;
 	}
+
+	// The valid convolution has no output unless the window fits in both sides
+	if (currentWidth < windowSize || currentHeight < windowSize)
+		throw new RangeError(
+			`ssim needs at least ${windowSize}x${windowSize} pixels to fit its window, got ${currentWidth}x${currentHeight}.`,
+		);
 
 	// Create Gaussian window (1D vector for separable convolution)
 	const sigma = 1.5;
