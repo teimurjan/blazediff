@@ -46,7 +46,7 @@ Images of different sizes return `kind: "dimension-mismatch"`. A buffer that doe
 
 ### `ssim(a, b, options?)`
 
-Standard SSIM with a Gaussian window and automatic downsampling to about 256px on the short edge, like MATLAB's `ssim.m`.
+Standard SSIM with a Gaussian window and automatic downsampling to about 256px on the short edge, like MATLAB's `ssim.m`. It throws a `RangeError` when a side is shorter than `windowSize` (11 by default), since the window does not fit.
 
 ### `msssim(a, b, options?)`
 

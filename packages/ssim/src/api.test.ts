@@ -86,3 +86,26 @@ describe("variant option blocks", () => {
 		expect(scoreOf(ssim(a, b, blocks))).toBe(scoreOf(ssim(a, b)));
 	});
 });
+
+describe("ssim on images smaller than its window", () => {
+	it.each([
+		[1, 20],
+		[20, 1],
+		[2000, 9],
+		[10, 10],
+		[5, 5],
+	])("rejects %ix%i with the size it needs", (width, height) => {
+		const a = noise(width, height, 1);
+		const b = noise(width, height, 2);
+
+		expect(() => ssim(a, b)).toThrow(
+			`ssim needs at least 11x11 pixels to fit its window, got ${width}x${height}.`,
+		);
+	});
+
+	it("scores images exactly the size of the window", () => {
+		const a = noise(11, 11, 1);
+
+		expect(scoreOf(ssim(a, a))).toBe(1);
+	});
+});
