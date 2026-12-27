@@ -123,22 +123,10 @@ function gmsdScore(a: Image, b: Image, options: GmsdOptions): number {
 
 	// Apply 2x downsampling if requested (MATLAB-compatible: conv2 + subsample)
 	if (downsample === 1) {
-		const filtered1 = conv2Same(luma1, width, height);
-		const filtered2 = conv2Same(luma2, width, height);
-
 		const dsWidth = Math.floor(width / 2);
 		const dsHeight = Math.floor(height / 2);
-		const downsampled1 = new Float32Array(dsWidth * dsHeight);
-		const downsampled2 = new Float32Array(dsWidth * dsHeight);
-
-		// Subsample: take every 2nd pixel starting from (0,0)
-		for (let y = 0; y < dsHeight; y++) {
-			for (let x = 0; x < dsWidth; x++) {
-				const srcIdx = y * 2 * width + x * 2;
-				downsampled1[y * dsWidth + x] = filtered1[srcIdx];
-				downsampled2[y * dsWidth + x] = filtered2[srcIdx];
-			}
-		}
+		const downsampled1 = downsample2x(luma1, width, dsWidth, dsHeight);
+		const downsampled2 = downsample2x(luma2, width, dsWidth, dsHeight);
 
 		luma1 = downsampled1;
 		luma2 = downsampled2;
@@ -182,34 +170,24 @@ function buffersEqual(a: Image["data"], b: Image["data"]): boolean {
 }
 
 /**
- * Apply 2x2 averaging filter using conv2 with 'same' mode (MATLAB-compatible)
- * Kernel: [0.25 0.25; 0.25 0.25]
+ * 2x2 average, then every 2nd pixel from (0,0): MATLAB's conv2 'same' plus
+ * subsampling, computed only for the pixels that are kept. All four samples of
+ * a kept pixel are inside the image.
  */
-function conv2Same(
+function downsample2x(
 	src: Float32Array,
 	width: number,
-	height: number,
-): Float32Array {
-	const result = new Float32Array(width * height);
+	dsWidth: number,
+	dsHeight: number,
+) {
+	const result = new Float32Array(dsWidth * dsHeight);
 
-	for (let y = 0; y < height; y++) {
-		for (let x = 0; x < width; x++) {
-			let sum = 0;
-
-			// Apply 2x2 kernel, handling borders
-			for (let ky = 0; ky < 2; ky++) {
-				for (let kx = 0; kx < 2; kx++) {
-					const ny = y + ky;
-					const nx = x + kx;
-
-					// Zero-padding at borders (MATLAB 'same' mode default)
-					if (ny < height && nx < width) {
-						sum += src[ny * width + nx];
-					}
-				}
-			}
-
-			result[y * width + x] = sum / 4; // Average (divide by kernel size, not count)
+	for (let y = 0; y < dsHeight; y++) {
+		const row = y * 2 * width;
+		for (let x = 0; x < dsWidth; x++) {
+			const i = row + x * 2;
+			result[y * dsWidth + x] =
+				(src[i] + src[i + 1] + src[i + width] + src[i + width + 1]) / 4;
 		}
 	}
 
@@ -335,7 +313,10 @@ export function computeSimilarity(
 	width: number,
 	height: number,
 ): Float32Array {
-	const validPixels: number[] = [];
+	const similarity = new Float32Array(
+		Math.max(0, width - 2) * Math.max(0, height - 2),
+	);
+	let n = 0;
 
 	// Only process interior pixels (1px border excluded)
 	for (let y = 1; y < height - 1; y++) {
@@ -348,11 +329,11 @@ export function computeSimilarity(
 			const numerator = 2 * mag1 * mag2 + c;
 			const denominator = mag1 * mag1 + mag2 * mag2 + c;
 
-			validPixels.push(numerator / denominator);
+			similarity[n++] = numerator / denominator;
 		}
 	}
 
-	return new Float32Array(validPixels);
+	return similarity;
 }
 
 /**
