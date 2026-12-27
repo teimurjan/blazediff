@@ -1,9 +1,6 @@
-import { ensureGitignore } from "../cli/gitignore";
-import type { Output } from "../cli/output";
-import { parsePort } from "../cli/parsers";
-import { promptChoice } from "../cli/prompt";
-import { configHash, loadConfig, saveConfig } from "../config";
+import { loadConfig, saveConfig } from "../config";
 import { DEFAULT_PORT, DEFAULT_READY_TIMEOUT_MS } from "../defaults";
+import { ensureGitignore } from "../gitignore";
 import { detectFramework } from "../introspect/framework";
 import {
 	type DevScriptCandidate,
@@ -11,6 +8,9 @@ import {
 } from "../introspect/package";
 import { paths } from "../paths";
 import type { AgentConfig } from "../types";
+import type { Output } from "./output";
+import { parsePort } from "./parsers";
+import { promptChoice } from "./prompt";
 
 export interface ConfigOpts {
 	url?: string;
@@ -145,5 +145,3 @@ export function configSummary(config: AgentConfig): string {
 		? `${paths().config} (baseUrl ${config.baseUrl}, dev: ${config.devServer.command} :${config.devServer.port})`
 		: `${paths().config} (external baseUrl ${config.baseUrl})`;
 }
-
-export { configHash };

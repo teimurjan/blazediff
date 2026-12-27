@@ -6,12 +6,6 @@ import { loadConfig, saveConfig } from "../../config";
 import { DEFAULT_READY_TIMEOUT_MS } from "../../defaults";
 import { discover, resolveSampling } from "../../discover";
 import type { JudgeBackend } from "../../judge";
-import {
-	type ConfigOpts,
-	configSummary,
-	ensureConfig,
-	NO_DEV_SCRIPT_ERROR,
-} from "../../onboard/config";
 import { type InstallResult, installStack } from "../../onboard/install";
 import { SKILLS } from "../../onboard/skill-loader";
 import {
@@ -23,6 +17,12 @@ import {
 } from "../../onboard/stacks";
 import { isPortOpen, startServer, stopServer } from "../../server/lifecycle";
 import type { AgentConfig, DiscoveredRoute } from "../../types";
+import {
+	type ConfigOpts,
+	configSummary,
+	ensureConfig,
+	NO_DEV_SCRIPT_ERROR,
+} from "../onboard-config";
 import type { Output } from "../output";
 import { promptChoice, promptYesNo } from "../prompt";
 

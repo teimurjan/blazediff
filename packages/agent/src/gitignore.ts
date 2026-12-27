@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { paths } from "../paths";
+import { paths } from "./paths";
 
 const ENTRIES = [
 	"actual/",

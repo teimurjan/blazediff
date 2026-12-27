@@ -1,10 +1,10 @@
 import path from "node:path";
 import pc from "picocolors";
-import type { VerdictLabel } from "../../diff/verdict";
-import type { CheckResult } from "../../types";
+import type { VerdictLabel } from "../diff/verdict";
+import type { CheckResult } from "../types";
 
 /**
- * Shared terminal styling for the CLI. `picocolors` auto-disables when stdout is
+ * Shared terminal styling for the agent. `picocolors` auto-disables when stdout is
  * not a TTY or `NO_COLOR` is set, so the same calls produce clean plain text in
  * pipes, CI logs, and `--json` payloads (which never go through here).
  */

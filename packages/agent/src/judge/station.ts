@@ -15,8 +15,8 @@
 
 import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import { bold, dim, pc } from "../cli/render/theme";
 import { stopProcess } from "../server/lifecycle";
+import { bold, dim, pc } from "../util/theme";
 
 const execFileP = promisify(execFile);
 

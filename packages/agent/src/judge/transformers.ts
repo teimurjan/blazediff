@@ -6,7 +6,7 @@
  * Moondream vision describer and the Qwen text classifier) load it through here.
  */
 
-import { bold, dim, pc } from "../cli/render/theme";
+import { bold, dim, pc } from "../util/theme";
 
 // Minimal structural view of the bits of @huggingface/transformers we use.
 // biome-ignore lint/suspicious/noExplicitAny: external lib has complex generics

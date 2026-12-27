@@ -1,6 +1,6 @@
 import type { RunEvent } from "../../graph";
 import type { CheckReport, CheckResult } from "../../types";
-import { bold, dim, pc, relPath, statusGlyph } from "./theme";
+import { bold, dim, pc, relPath, statusGlyph } from "../../util/theme";
 
 /** `x/y passed (...)` headline, colored green when all pass, red otherwise. */
 export function summaryLine(report: CheckReport): string {
