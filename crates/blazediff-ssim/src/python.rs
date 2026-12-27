@@ -11,51 +11,18 @@
 //! exactly as they do in `@blazediff/ssim-native`: PNG, JPEG and QOI, detected
 //! by extension for paths and by magic bytes for buffers.
 
+use crate::binding::{
+    parse_color_space, parse_method, parse_pooling, render_map_rgba, run, save_map, verdict, view,
+    weights_or_default, Metric, MetricOptions,
+};
 use crate::{
-    hitchhikers_ssim, ms_ssim, perceptual_ssim, render_map as render_map_into, ssim, ColorSpace,
-    HitchhikersOptions, MsSsimMethod, MsSsimOptions, PerceptualOptions, Plane, Pooling, Rgba8,
-    SsimError, SsimOptions, SsimOutcome, DEFAULT_WEIGHTS,
+    HitchhikersOptions, MsSsimMethod, MsSsimOptions, PerceptualOptions, Rgba8, SsimError,
+    SsimOptions, SsimOutcome,
 };
 use blazediff_shared::Image;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
-
-// ─── Metric ──────────────────────────────────────────────────────────────────
-
-/// Which member of the family to run.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Metric {
-    Ssim,
-    MsSsim,
-    HitchhikersSsim,
-    PerceptualSsim,
-}
-
-impl Metric {
-    /// Canonical name, as accepted below and echoed back in the result.
-    fn as_str(self) -> &'static str {
-        match self {
-            Metric::Ssim => "ssim",
-            Metric::MsSsim => "ms-ssim",
-            Metric::HitchhikersSsim => "hitchhikers-ssim",
-            Metric::PerceptualSsim => "perceptual-ssim",
-        }
-    }
-
-    /// Every accepted spelling, matching the aliases `blazediff`'s CLI takes.
-    fn parse(name: &str) -> Option<Self> {
-        match name.trim().to_ascii_lowercase().replace('_', "-").as_str() {
-            "ssim" => Some(Metric::Ssim),
-            "ms-ssim" | "msssim" | "multiscale-ssim" => Some(Metric::MsSsim),
-            "hitchhikers-ssim" | "hitchhikers" | "hssim" => Some(Metric::HitchhikersSsim),
-            "perceptual-ssim" | "perceptual" => Some(Metric::PerceptualSsim),
-            _ => None,
-        }
-    }
-
-    const NAMES: [&'static str; 4] = ["ssim", "ms-ssim", "hitchhikers-ssim", "perceptual-ssim"];
-}
 
 // ─── Options ─────────────────────────────────────────────────────────────────
 
@@ -99,48 +66,18 @@ impl From<SsimError> for PyErr {
     }
 }
 
-fn parse_method(name: &str) -> PyResult<MsSsimMethod> {
-    match name.trim().to_ascii_lowercase().replace('_', "-").as_str() {
-        "product" => Ok(MsSsimMethod::Product),
-        "weighted-sum" | "weightedsum" | "sum" => Ok(MsSsimMethod::WeightedSum),
-        other => Err(invalid(format!(
-            "Unknown pooling method '{other}'. Expected one of: product, weighted-sum"
-        ))),
-    }
-}
-
-fn parse_color_space(name: &str) -> PyResult<ColorSpace> {
-    match name.trim().to_ascii_lowercase().replace('_', "-").as_str() {
-        "gamma-luma" | "luma" => Ok(ColorSpace::GammaLuma),
-        "lab" => Ok(ColorSpace::Lab),
-        other => Err(invalid(format!(
-            "Unknown color space '{other}'. Expected one of: gamma-luma, lab"
-        ))),
-    }
-}
-
-fn parse_pooling(name: &str) -> PyResult<Pooling> {
-    match name.trim().to_ascii_lowercase().replace('_', "-").as_str() {
-        "mean" => Ok(Pooling::Mean),
-        "mad" | "mean-absolute-deviation" => Ok(Pooling::MeanAbsoluteDeviation),
-        other => Err(invalid(format!(
-            "Unknown pooling '{other}'. Expected one of: mean, mad"
-        ))),
-    }
-}
-
 impl Options<'_> {
     fn metric(&self) -> PyResult<Metric> {
-        let Some(name) = self.metric else {
-            return Ok(Metric::Ssim);
-        };
-        Metric::parse(name).ok_or_else(|| {
-            invalid(format!(
-                "Unknown metric '{name}'. Expected one of: {}",
-                Metric::NAMES.join(", ")
-            ))
-        })
+        Metric::from_name(self.metric).map_err(invalid)
     }
+
+    fn weights(&self) -> PyResult<Vec<f64>> {
+        weights_or_default(self.weights.clone()).map_err(invalid)
+    }
+}
+
+impl MetricOptions for Options<'_> {
+    type Error = PyErr;
 
     fn shared(&self) -> PyResult<SsimOptions> {
         let defaults = SsimOptions::default();
@@ -156,19 +93,11 @@ impl Options<'_> {
         })
     }
 
-    fn weights(&self) -> PyResult<Vec<f64>> {
-        match &self.weights {
-            None => Ok(DEFAULT_WEIGHTS.to_vec()),
-            Some(weights) if weights.is_empty() => Err(invalid("weights must not be empty")),
-            Some(weights) => Ok(weights.clone()),
-        }
-    }
-
     fn ms_ssim(&self) -> PyResult<MsSsimOptions> {
         Ok(MsSsimOptions {
             weights: self.weights()?,
             method: match self.method {
-                Some(name) => parse_method(name)?,
+                Some(name) => parse_method(name).map_err(invalid)?,
                 None => MsSsimMethod::default(),
             },
         })
@@ -189,17 +118,17 @@ impl Options<'_> {
         Ok(PerceptualOptions {
             weights: self.weights()?,
             method: match self.method {
-                Some(name) => parse_method(name)?,
+                Some(name) => parse_method(name).map_err(invalid)?,
                 None => defaults.method,
             },
             color: match self.color {
-                Some(name) => parse_color_space(name)?,
+                Some(name) => parse_color_space(name).map_err(invalid)?,
                 None => defaults.color,
             },
             chroma_weight: self.chroma_weight.unwrap_or(defaults.chroma_weight),
             chroma_subsample: self.chroma_subsample.unwrap_or(defaults.chroma_subsample),
             pooling: match self.pooling {
-                Some(name) => parse_pooling(name)?,
+                Some(name) => parse_pooling(name).map_err(invalid)?,
                 None => defaults.pooling,
             },
             deviation_weight: self.deviation_weight.unwrap_or(defaults.deviation_weight),
@@ -255,20 +184,6 @@ impl PySsimResult {
 
 // ─── Running a metric ────────────────────────────────────────────────────────
 
-/// Borrow an [`Image`]'s pixels in the shape the metrics take.
-fn view(image: &Image) -> Rgba8<'_> {
-    Rgba8::new(&image.data, image.width as usize, image.height as usize)
-}
-
-/// Map windows scoring below `floor`.
-///
-/// The floor is `min_score`, a policy of this binding rather than of the
-/// metrics, which have no opinion about what counts as "different enough".
-#[inline]
-fn count_below(values: &[f32], floor: f32) -> u32 {
-    values.iter().filter(|value| **value < floor).count() as u32
-}
-
 /// Little-endian `float32` bytes, spelled out rather than transmuted so the
 /// wheel would still be correct on a big-endian target.
 fn map_bytes<'py>(py: Python<'py>, map: &[f32]) -> Bound<'py, PyBytes> {
@@ -293,66 +208,21 @@ fn map_from_bytes(bytes: &[u8]) -> PyResult<Vec<f32>> {
         .collect())
 }
 
-fn run(
-    metric: Metric,
-    image1: Rgba8<'_>,
-    image2: Rgba8<'_>,
-    options: &Options<'_>,
-) -> PyResult<SsimOutcome> {
-    let shared = options.shared()?;
-
-    // Only perceptual_ssim sees colour; the rest reduce to luma first.
-    if metric == Metric::PerceptualSsim {
-        return Ok(perceptual_ssim(
-            image1,
-            image2,
-            &shared,
-            &options.perceptual()?,
-        )?);
-    }
-
-    let plane1 = Plane::from_rgba8(image1)?;
-    let plane2 = Plane::from_rgba8(image2)?;
-
-    Ok(match metric {
-        Metric::Ssim => ssim(&plane1, &plane2, &shared)?,
-        Metric::MsSsim => ms_ssim(&plane1, &plane2, &shared, &options.ms_ssim()?)?,
-        Metric::HitchhikersSsim => {
-            hitchhikers_ssim(&plane1, &plane2, &shared, &options.hitchhikers()?)?
-        }
-        Metric::PerceptualSsim => unreachable!("handled above"),
-    })
-}
-
 fn shape(
     py: Python<'_>,
     metric: Metric,
     outcome: SsimOutcome,
     options: &Options<'_>,
 ) -> PySsimResult {
-    let min_score = options.min_score.unwrap_or(1.0);
-    let below_count = count_below(&outcome.map, min_score as f32);
-    let below_percentage = if outcome.map.is_empty() {
-        0.0
-    } else {
-        (below_count as f64 / outcome.map.len() as f64) * 100.0
-    };
-    // NaN fails every comparison, which is the right answer here: `ms-ssim`
-    // with product pooling returns NaN for globally anticorrelated content,
-    // and that is emphatically not a match.
-    let match_result = outcome.score >= min_score;
+    let verdict = verdict(&outcome, options.min_score);
 
     PySsimResult {
-        match_result,
-        reason: if match_result {
-            None
-        } else {
-            Some("score-below-threshold".to_string())
-        },
+        match_result: verdict.match_result,
+        reason: verdict.reason,
         metric: metric.as_str().to_string(),
         score: outcome.score,
-        below_count,
-        below_percentage,
+        below_count: verdict.below_count,
+        below_percentage: verdict.below_percentage,
         map_width: outcome.map_width as u32,
         map_height: outcome.map_height as u32,
         map: options
@@ -360,32 +230,6 @@ fn shape(
             .unwrap_or(false)
             .then(|| map_bytes(py, &outcome.map).unbind()),
     }
-}
-
-/// Render the local map into `path`, at the size of the compared images.
-fn write_map(
-    path: &str,
-    width: u32,
-    height: u32,
-    outcome: &SsimOutcome,
-    options: &Options<'_>,
-) -> PyResult<()> {
-    let mut image = Image::new(width, height);
-    render_map_into(
-        &mut image.data,
-        width as usize,
-        height as usize,
-        &outcome.map,
-        outcome.map_width,
-        outcome.map_height,
-    );
-    blazediff_shared::save_image(
-        &image,
-        path,
-        options.compression.unwrap_or(0),
-        options.quality.unwrap_or(90),
-    )
-    .map_err(|e| invalid(format!("Failed to save map: {e}")))
 }
 
 fn compare_images(
@@ -399,7 +243,15 @@ fn compare_images(
     let outcome = run(metric, view(&image1), view(&image2), options)?;
 
     if let Some(path) = map_output {
-        write_map(path, image1.width, image1.height, &outcome, options)?;
+        save_map(
+            path,
+            image1.width,
+            image1.height,
+            &outcome,
+            options.compression,
+            options.quality,
+        )
+        .map_err(invalid)?;
     }
 
     Ok(shape(py, metric, outcome, options))
@@ -673,16 +525,7 @@ fn render_map<'py>(
     height: u32,
 ) -> PyResult<Bound<'py, PyBytes>> {
     let map = map_from_bytes(map)?;
-    let (width, height) = (width as usize, height as usize);
-    let mut output = vec![0u8; width * height * 4];
-    render_map_into(
-        &mut output,
-        width,
-        height,
-        &map,
-        map_width as usize,
-        map_height as usize,
-    );
+    let output = render_map_rgba(&map, map_width, map_height, width, height);
     Ok(PyBytes::new_bound(py, &output))
 }
 
