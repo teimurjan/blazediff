@@ -32,6 +32,8 @@
 //! # }
 //! ```
 
+#[cfg(any(feature = "napi", feature = "python"))]
+mod binding;
 mod color;
 mod convolve;
 mod error;
