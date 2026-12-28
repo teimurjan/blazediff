@@ -5,19 +5,12 @@
 //! a similarity metric for a coarse map — and both come out as the same
 //! `InterpretResult`, handed over as a plain dict.
 
+use crate::binding::{self, diff_options, PixelError};
 use crate::{interpret, interpret_diff, BoundingBox, ChangeSource};
-use blazediff::DiffOptions;
 use blazediff_shared::Image;
-use blazediff_ssim::{
-    hitchhikers_ssim, ms_ssim, ssim, HitchhikersOptions, MsSsimOptions, Plane, Rgba8, SsimOptions,
-};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyMapping;
-
-/// Score at or below which a map window counts as changed when locating
-/// regions with a similarity metric.
-const DEFAULT_REGION_FLOOR: f64 = 0.99;
 
 fn invalid(message: impl AsRef<str>) -> PyErr {
     PyValueError::new_err(message.as_ref().to_string())
@@ -29,20 +22,8 @@ impl From<crate::InterpretError> for PyErr {
     }
 }
 
-/// The knobs for the diff-driven path. Interpret keeps its own default: AA
-/// pixels count unless `antialiasing` is set, matching `@blazediff/interpret-native`.
-fn diff_options(threshold: Option<f64>, antialiasing: Option<bool>) -> DiffOptions {
-    let defaults = DiffOptions::default();
-    DiffOptions {
-        threshold: threshold.unwrap_or(defaults.threshold),
-        antialiasing: antialiasing.unwrap_or(false),
-        ..defaults
-    }
-}
-
 fn load(base_path: &str, compare_path: &str) -> PyResult<(Image, Image)> {
-    blazediff_shared::load_image_pair(base_path, compare_path)
-        .map_err(|e| invalid(format!("Failed to load images: {e}")))
+    binding::load(base_path, compare_path).map_err(invalid)
 }
 
 /// `InterpretResult` already derives `Serialize`, so the whole nested shape
@@ -110,21 +91,18 @@ fn interpret_images(
     let (image1, image2) = load(base_path, compare_path)?;
     let options = diff_options(threshold, antialiasing);
 
-    // SAFETY: the diff writes every byte before the output is saved or copied.
-    let mut output = diff_output.map(|_| unsafe { Image::new_uninit(image1.width, image1.height) });
-    let result = interpret_diff(&image1, &image2, output.as_mut(), &options)?;
-
-    if let (Some(path), Some(image)) = (diff_output, &output) {
-        if result.diff_count > 0 {
-            blazediff_shared::save_image(
-                image,
-                path,
-                compression.unwrap_or(0),
-                quality.unwrap_or(90),
-            )
-            .map_err(|e| invalid(format!("Failed to save diff: {e}")))?;
-        }
-    }
+    let result = binding::interpret_to_file(
+        &image1,
+        &image2,
+        diff_output,
+        &options,
+        compression,
+        quality,
+    )
+    .map_err(|e| match e {
+        PixelError::Interpret(e) => PyErr::from(e),
+        PixelError::Save(message) => invalid(message),
+    })?;
 
     to_dict(py, result)
 }
@@ -149,8 +127,7 @@ fn interpret_buffers(
 ) -> PyResult<PyObject> {
     // Kept so existing callers still bind; no image is written here.
     let _ = compression;
-    let (image1, image2) = blazediff_shared::decode_image_pair(base, comparison)
-        .map_err(|e| invalid(format!("Failed to load images: {e}")))?;
+    let (image1, image2) = binding::decode(base, comparison).map_err(invalid)?;
     let result = interpret_diff(
         &image1,
         &image2,
@@ -177,53 +154,15 @@ fn interpret_ssim(
 ) -> PyResult<PyObject> {
     let (image1, image2) = load(base_path, compare_path)?;
 
-    let mut shared = SsimOptions::default();
-    if let Some(size) = window_size {
-        if size == 0 {
-            return Err(invalid("window_size must be greater than 0"));
-        }
-        shared.window_size = size as usize;
-    }
-
-    let plane = |image: &Image| {
-        Plane::from_rgba8(Rgba8::new(
-            &image.data,
-            image.width as usize,
-            image.height as usize,
-        ))
-        .map_err(|e| invalid(e.to_string()))
-    };
-    let (plane1, plane2) = (plane(&image1)?, plane(&image2)?);
-
-    let metric = metric
-        .unwrap_or("ssim")
-        .trim()
-        .to_ascii_lowercase()
-        .replace('_', "-");
-    let outcome = match metric.as_str() {
-        "ssim" => ssim(&plane1, &plane2, &shared),
-        "ms-ssim" | "msssim" | "multiscale-ssim" => {
-            ms_ssim(&plane1, &plane2, &shared, &MsSsimOptions::default())
-        }
-        "hitchhikers-ssim" | "hitchhikers" | "hssim" => {
-            hitchhikers_ssim(&plane1, &plane2, &shared, &HitchhikersOptions::default())
-        }
-        other => {
-            return Err(invalid(format!(
-                "Unknown metric '{other}'. Expected one of: ssim, ms-ssim, hitchhikers-ssim"
-            )))
-        }
-    }
-    .map_err(|e| invalid(e.to_string()))?;
-
-    let result = interpret(
+    let result = binding::interpret_metric(
         &image1,
         &image2,
-        ChangeSource::Ssim {
-            outcome: &outcome,
-            floor: region_floor.unwrap_or(DEFAULT_REGION_FLOOR) as f32,
-        },
-    )?;
+        metric,
+        window_size,
+        "window_size",
+        region_floor,
+    )
+    .map_err(invalid)?;
     to_dict(py, result)
 }
 

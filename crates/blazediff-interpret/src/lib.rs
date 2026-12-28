@@ -17,6 +17,8 @@
 //! # Ok::<(), blazediff_interpret::InterpretError>(())
 //! ```
 
+#[cfg(any(feature = "napi", feature = "python"))]
+mod binding;
 mod chroma;
 mod color_delta;
 mod content_analysis;

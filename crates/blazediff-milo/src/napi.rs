@@ -6,7 +6,10 @@
 //! the same way they do in `@blazediff/core-native`: PNG, JPEG and QOI,
 //! detected by extension for paths and by magic bytes for buffers.
 
-use crate::{milo, render_map as render_map_into, MiloError, MiloOptions, MiloOutcome, Rgba8};
+use crate::binding::{
+    decode, load, milo_options, render_map_rgba, save_map, verdict, view, Verdict,
+};
+use crate::{milo, MiloError, MiloOutcome, Rgba8};
 use blazediff_shared::Image;
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
@@ -64,23 +67,18 @@ impl From<MiloError> for Error {
     }
 }
 
-fn milo_options(options: &Option<NapiMiloOptions>) -> MiloOptions {
-    MiloOptions {
-        threads: options
-            .as_ref()
-            .and_then(|o| o.threads)
-            .map(|threads| threads as usize),
-    }
-}
-
-/// Borrow an [`Image`]'s pixels in the shape the metric takes.
-fn view(image: &Image) -> Rgba8<'_> {
-    Rgba8::new(&image.data, image.width as usize, image.height as usize)
+fn failure(message: String) -> Error {
+    Error::new(Status::GenericFailure, message)
 }
 
 fn shape(outcome: MiloOutcome, options: &Option<NapiMiloOptions>) -> NapiMiloResult {
-    let max_error = options.as_ref().and_then(|o| o.max_error).unwrap_or(0.0);
-    let match_result = outcome.raw_error <= max_error;
+    let Verdict {
+        match_result,
+        reason,
+    } = verdict(
+        outcome.raw_error,
+        options.as_ref().and_then(|o| o.max_error),
+    );
     let return_maps = options
         .as_ref()
         .and_then(|o| o.return_maps)
@@ -88,11 +86,7 @@ fn shape(outcome: MiloOutcome, options: &Option<NapiMiloOptions>) -> NapiMiloRes
 
     NapiMiloResult {
         match_result,
-        reason: if match_result {
-            None
-        } else {
-            Some("error-above-threshold".to_string())
-        },
+        reason,
         raw_error: outcome.raw_error,
         mos: outcome.mos,
         width: outcome.width as u32,
@@ -103,30 +97,25 @@ fn shape(outcome: MiloOutcome, options: &Option<NapiMiloOptions>) -> NapiMiloRes
     }
 }
 
-/// Render the error map into `path`, at the size of the compared images.
-fn write_map(path: &str, outcome: &MiloOutcome, options: &Option<NapiMiloOptions>) -> Result<()> {
-    let mut image = Image::new(outcome.width as u32, outcome.height as u32);
-    render_map_into(
-        &mut image.data,
-        outcome.width,
-        outcome.height,
-        &outcome.error_map,
-    );
-    let compression = options.as_ref().and_then(|o| o.compression).unwrap_or(0);
-    let quality = options.as_ref().and_then(|o| o.quality).unwrap_or(90);
-    blazediff_shared::save_image(&image, path, compression, quality)
-        .map_err(|e| Error::new(Status::GenericFailure, format!("Failed to save map: {e}")))
-}
-
 fn compare_images(
     image1: Image,
     image2: Image,
     map_output: Option<String>,
     options: Option<NapiMiloOptions>,
 ) -> Result<NapiMiloResult> {
-    let outcome = milo(view(&image1), view(&image2), &milo_options(&options))?;
+    let outcome = milo(
+        view(&image1),
+        view(&image2),
+        &milo_options(options.as_ref().and_then(|o| o.threads)),
+    )?;
     if let Some(path) = &map_output {
-        write_map(path, &outcome, &options)?;
+        save_map(
+            path,
+            &outcome,
+            options.as_ref().and_then(|o| o.compression),
+            options.as_ref().and_then(|o| o.quality),
+        )
+        .map_err(failure)?;
     }
     Ok(shape(outcome, &options))
 }
@@ -141,13 +130,7 @@ pub fn compare(
     map_output: Option<String>,
     options: Option<NapiMiloOptions>,
 ) -> Result<NapiMiloResult> {
-    let (image1, image2) =
-        blazediff_shared::load_image_pair(&base_path, &compare_path).map_err(|e| {
-            Error::new(
-                Status::GenericFailure,
-                format!("Failed to load images: {e}"),
-            )
-        })?;
+    let (image1, image2) = load(&base_path, &compare_path).map_err(failure)?;
     compare_images(image1, image2, map_output, options)
 }
 
@@ -159,12 +142,7 @@ pub fn compare_buffers(
     map_output: Option<String>,
     options: Option<NapiMiloOptions>,
 ) -> Result<NapiMiloResult> {
-    let (image1, image2) = blazediff_shared::decode_image_pair(base, comparison).map_err(|e| {
-        Error::new(
-            Status::GenericFailure,
-            format!("Failed to load images: {e}"),
-        )
-    })?;
+    let (image1, image2) = decode(base, comparison).map_err(failure)?;
     compare_images(image1, image2, map_output, options)
 }
 
@@ -181,7 +159,7 @@ pub fn compare_rgba(
     let outcome = milo(
         Rgba8::new(base, width, height),
         Rgba8::new(comparison, width, height),
-        &milo_options(&options),
+        &milo_options(options.as_ref().and_then(|o| o.threads)),
     )?;
     Ok(shape(outcome, &options))
 }
@@ -190,8 +168,5 @@ pub fn compare_rgba(
 /// the value is high. `map` must hold `width * height` values.
 #[napi]
 pub fn render_map(map: Float32Array, width: u32, height: u32) -> Result<Buffer> {
-    let (width, height) = (width as usize, height as usize);
-    let mut output = vec![0u8; width * height * 4];
-    render_map_into(&mut output, width, height, map.as_ref());
-    Ok(output.into())
+    Ok(render_map_rgba(map.as_ref(), width, height).into())
 }
