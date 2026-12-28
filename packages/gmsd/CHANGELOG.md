@@ -1,5 +1,11 @@
 # @blazediff/gmsd
 
+## 2.0.1
+
+### Patch Changes
+
+- 1d1d574: `gmsd()` is faster, about 3x with `downsample: 1`. Scores and GMS maps are unchanged.
+
 ## 2.0.0
 
 ### Major Changes

@@ -1,5 +1,11 @@
 # @blazediff/rust-interpret
 
+## 7.1.3
+
+### Patch Changes
+
+- 4adb5a1: Share the SSIM option parsing and dispatch between the N-API and Python bindings.
+
 ## 7.1.2
 
 ### Patch Changes
