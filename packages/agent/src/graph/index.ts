@@ -239,7 +239,6 @@ export async function runGraph(opts: RunOptions): Promise<CheckReport> {
 	const captureSemaphore = createSemaphore(concurrency);
 	const diffSemaphore = createSemaphore(cpuCores());
 	const abortController = new AbortController();
-	const baselinesDir = paths(cwd).baselines;
 	const checkpointer = new FsCheckpointSaver(paths(cwd).checkpoints);
 	const graph = buildGraph(
 		captureSemaphore,
@@ -263,7 +262,6 @@ export async function runGraph(opts: RunOptions): Promise<CheckReport> {
 					emitDiffPng: opts.emitDiffPng ?? true,
 					judge: opts.judge ?? "none",
 					model: opts.model ?? DEFAULT_LOCAL_MODEL,
-					baselinesDir,
 				},
 			};
 

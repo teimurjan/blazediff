@@ -1,6 +1,7 @@
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import type { Verdict, VerdictAction, VerdictLabel } from "../diff/verdict";
+import { entryFiles } from "../entry-files";
 import { type RunEvent, resumeGraph, threadIdFor } from "../graph";
 import { loadManifest } from "../manifest";
 import { paths } from "../paths";
@@ -76,7 +77,8 @@ interface DirRead {
 	verdictInvalid: boolean;
 }
 
-async function readJudgmentDirs(root: string): Promise<DirRead[]> {
+async function readJudgmentDirs(cwd: string): Promise<DirRead[]> {
+	const root = paths(cwd).judgments;
 	let names: string[];
 	try {
 		names = await readdir(root);
@@ -85,22 +87,19 @@ async function readJudgmentDirs(root: string): Promise<DirRead[]> {
 	}
 	const out: DirRead[] = [];
 	for (const name of names) {
-		const dir = path.join(root, name);
+		const files = entryFiles(name, cwd);
 		let isDir = false;
 		try {
-			isDir = (await stat(dir)).isDirectory();
+			isDir = (await stat(files.judgmentDir)).isDirectory();
 		} catch {
 			isDir = false;
 		}
 		if (!isDir) continue;
-		const request = await readJsonOrNull<JudgmentRequest>(
-			path.join(dir, "request.json"),
-		);
-		const verdictFile = path.join(dir, "verdict.json");
+		const request = await readJsonOrNull<JudgmentRequest>(files.request);
 		let verdict: VerdictFile | null = null;
 		let verdictInvalid = false;
-		if (await fileExists(verdictFile)) {
-			const raw = await readJsonOrNull<unknown>(verdictFile);
+		if (await fileExists(files.verdict)) {
+			const raw = await readJsonOrNull<unknown>(files.verdict);
 			verdict = raw ? parseVerdict(raw) : null;
 			if (raw && !verdict) verdictInvalid = true;
 		}
@@ -151,14 +150,13 @@ async function passResultFromDisk(
 	entry: ManifestEntry,
 	cwd: string,
 ): Promise<CheckResult> {
-	const baselineAbs = path.join(paths(cwd).baselines, `${entry.id}.png`);
-	const actualAbs = path.join(paths(cwd).actual, `${entry.id}.png`);
+	const { baseline, actual } = entryFiles(entry.id, cwd);
 	return {
 		id: entry.id,
 		url: entry.url,
 		status: "pass",
-		baselinePath: baselineAbs,
-		actualPath: (await fileExists(actualAbs)) ? actualAbs : undefined,
+		baselinePath: baseline,
+		actualPath: (await fileExists(actual)) ? actual : undefined,
 	};
 }
 
@@ -224,7 +222,7 @@ export async function applyJudgments(
 		);
 	}
 
-	const dirs = await readJudgmentDirs(paths(cwd).judgments);
+	const dirs = await readJudgmentDirs(cwd);
 
 	const applied: string[] = [];
 	const missing: string[] = [];
@@ -233,7 +231,7 @@ export async function applyJudgments(
 
 	for (const d of dirs) {
 		if (d.verdictInvalid) {
-			invalid.push(path.join(paths(cwd).judgments, d.id));
+			invalid.push(entryFiles(d.id, cwd).judgmentDir);
 			continue;
 		}
 		if (d.verdict) {

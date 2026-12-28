@@ -4,6 +4,7 @@ import path from "node:path";
 import type { Command } from "commander";
 import { type CaptureRouteInput, runCaptures } from "../../captures";
 import { loadConfig, resolveBaseUrl } from "../../config";
+import { removeCheckFiles } from "../../entry-files";
 import { childrenOf, isDerived, loadManifest } from "../../manifest";
 import { paths } from "../../paths";
 import type { Manifest } from "../../types";
@@ -33,13 +34,8 @@ async function cleanupAfterRewrite(
 		]);
 		return;
 	}
-	const perId = rewrittenIds.flatMap((id) => [
-		rm(path.join(p.actual, `${id}.png`), { force: true }),
-		rm(path.join(p.actual, `${id}.diff.png`), { force: true }),
-		rm(path.join(p.judgments, id), { recursive: true, force: true }),
-	]);
 	await Promise.all([
-		...perId,
+		...rewrittenIds.map((id) => removeCheckFiles(id)),
 		rm(p.report, { force: true }),
 		rm(p.checkpoints, { recursive: true, force: true }),
 	]);

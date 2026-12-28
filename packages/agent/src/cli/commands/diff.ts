@@ -1,8 +1,8 @@
 import type { Command } from "commander";
 import { DEFAULT_THRESHOLD } from "../../defaults";
 import { diffEntry } from "../../diff";
+import { entryFiles } from "../../entry-files";
 import { findEntry, loadManifest } from "../../manifest";
-import { paths } from "../../paths";
 import type { Output } from "../output";
 
 interface Opts {
@@ -26,9 +26,8 @@ export function registerDiff(program: Command, out: Output): void {
 			const entry = findEntry(manifest, id);
 			if (!entry) throw new Error(`no entry with id ${id}`);
 
-			const baselinePath = `${paths().baselines}/${id}.png`;
-			const actualPath = `${paths().actual}/${id}.png`;
-			const outcome = await diffEntry(id, baselinePath, actualPath, {
+			const { baseline, actual } = entryFiles(id);
+			const outcome = await diffEntry(id, baseline, actual, {
 				threshold: Number(opts.threshold),
 				emitDiffPng: Boolean(opts.emitDiffPng),
 			});
