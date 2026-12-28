@@ -10,7 +10,7 @@ High-performance image diffing with block-based optimization and SIMD accelerati
 ## Features
 
 - **Block-based optimization** - Skip identical regions for massive speedups on similar images
-- **SIMD acceleration** - Native SSE4.1 (x86) and NEON (ARM) implementations
+- **SIMD acceleration** - Native AVX2 or SSE4.1 (x86) and NEON (ARM) implementations
 - **Multiple formats** - PNG, JPEG, and QOI support, via [`blazediff-shared`](../blazediff-shared)
 - **Perceptual diffing** - YIQ-based color difference with antialiasing detection
 - **In-house PNG codec** - optional [`blazediff_png`](../blazediff-png), faster than spng on every fixture, with byte-exact decode parity; opt-in via `BLAZEDIFF_PNG_ENABLED`

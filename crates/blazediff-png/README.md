@@ -48,7 +48,6 @@ streams the PNG straight from the borrowed pixel rows — no intermediate raw or
 zlib buffer.
 
 Full per-fixture numbers: [`blazediff-png-benchmark`](../blazediff-png-benchmark).
-For how the codec works internally, see [`HOW_IT_WORKS.md`](./HOW_IT_WORKS.md).
 
 ## Usage
 
@@ -91,7 +90,7 @@ The inflate/compress seam is pluggable; everything else is pure Rust.
 | Feature | Backend | Use |
 | --- | --- | --- |
 | `zlib-backend` (default) | system zlib + libdeflate (C) | byte-exact spng parity, incl. accept/reject on malformed streams |
-| `rust-backend` | `zune-inflate` + `fdeflate` (pure Rust) | C-free native builds |
+| `rust-backend` | `zune-inflate` + `fdeflate` (pure Rust) | C-free native builds, with `default-features = false` |
 
 ## Parallel encode
 

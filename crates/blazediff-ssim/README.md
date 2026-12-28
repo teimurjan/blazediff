@@ -20,7 +20,7 @@ implemented the paper", it is **land where MATLAB lands, to a stated tolerance,
 and keep landing there**.
 
 The metrics turned out to have no dependency on the diff engine at all, so they
-live in their own crate. `blazediff` consumes it; so can you.
+live in their own crate. `blazediff-interpret` consumes it; so can you.
 
 ## What it does
 

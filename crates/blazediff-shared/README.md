@@ -5,9 +5,8 @@ decode/encode for **PNG, JPEG and QOI**.
 
 ## Why it exists
 
-The crates above it form a chain — `blazediff` depends on `blazediff-ssim`, which depends on
-`blazediff-interpret` — so anything two of them share has to live below all of them. Two things
-qualify:
+`blazediff` and `blazediff-ssim` do not depend on each other, and `blazediff-interpret` depends
+on both, so anything two of them share has to live below all of them. Two things qualify:
 
 - **Image I/O.** Everyone needs to turn a path or an encoded buffer into pixels, and nobody wants
   to be a codec. Keeping it here also means one copy of the format dispatch; it used to be pasted
