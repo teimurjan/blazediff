@@ -6,7 +6,10 @@
 //! in `@blazediff/milo-native`: PNG, JPEG and QOI, detected by extension for
 //! paths and by magic bytes for buffers.
 
-use crate::{milo, render_map as render_map_into, MiloError, MiloOptions, MiloOutcome, Rgba8};
+use crate::binding::{
+    decode, load, milo_options, render_map_rgba, save_map, verdict, view, Verdict,
+};
+use crate::{milo, MiloError, MiloOutcome, Rgba8};
 use blazediff_shared::Image;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -31,14 +34,6 @@ fn invalid(message: impl AsRef<str>) -> PyErr {
 impl From<MiloError> for PyErr {
     fn from(error: MiloError) -> Self {
         PyValueError::new_err(error.to_string())
-    }
-}
-
-impl Options {
-    fn milo(&self) -> MiloOptions {
-        MiloOptions {
-            threads: self.threads.map(|threads| threads as usize),
-        }
     }
 }
 
@@ -87,11 +82,6 @@ impl PyMiloResult {
 
 // ─── Running the metric ──────────────────────────────────────────────────────
 
-/// Borrow an [`Image`]'s pixels in the shape the metric takes.
-fn view(image: &Image) -> Rgba8<'_> {
-    Rgba8::new(&image.data, image.width as usize, image.height as usize)
-}
-
 /// Little-endian `float32` bytes, spelled out rather than transmuted so the
 /// wheel would still be correct on a big-endian target.
 fn map_bytes<'py>(py: Python<'py>, map: &[f32]) -> Bound<'py, PyBytes> {
@@ -117,17 +107,15 @@ fn map_from_bytes(bytes: &[u8]) -> PyResult<Vec<f32>> {
 }
 
 fn shape(py: Python<'_>, outcome: MiloOutcome, options: &Options) -> PyMiloResult {
-    let max_error = options.max_error.unwrap_or(0.0);
-    let match_result = outcome.raw_error <= max_error;
+    let Verdict {
+        match_result,
+        reason,
+    } = verdict(outcome.raw_error, options.max_error);
     let return_maps = options.return_maps.unwrap_or(false);
 
     PyMiloResult {
         match_result,
-        reason: if match_result {
-            None
-        } else {
-            Some("error-above-threshold".to_string())
-        },
+        reason,
         raw_error: outcome.raw_error,
         mos: outcome.mos,
         width: outcome.width as u32,
@@ -137,24 +125,6 @@ fn shape(py: Python<'_>, outcome: MiloOutcome, options: &Options) -> PyMiloResul
     }
 }
 
-/// Render the error map into `path`, at the size of the compared images.
-fn write_map(path: &str, outcome: &MiloOutcome, options: &Options) -> PyResult<()> {
-    let mut image = Image::new(outcome.width as u32, outcome.height as u32);
-    render_map_into(
-        &mut image.data,
-        outcome.width,
-        outcome.height,
-        &outcome.error_map,
-    );
-    blazediff_shared::save_image(
-        &image,
-        path,
-        options.compression.unwrap_or(0),
-        options.quality.unwrap_or(90),
-    )
-    .map_err(|e| invalid(format!("Failed to save map: {e}")))
-}
-
 fn compare_images(
     py: Python<'_>,
     image1: Image,
@@ -162,9 +132,9 @@ fn compare_images(
     map_output: Option<&str>,
     options: &Options,
 ) -> PyResult<PyMiloResult> {
-    let outcome = milo(view(&image1), view(&image2), &options.milo())?;
+    let outcome = milo(view(&image1), view(&image2), &milo_options(options.threads))?;
     if let Some(path) = map_output {
-        write_map(path, &outcome, options)?;
+        save_map(path, &outcome, options.compression, options.quality).map_err(invalid)?;
     }
     Ok(shape(py, outcome, options))
 }
@@ -208,8 +178,7 @@ fn compare(
         compression,
         quality,
     };
-    let (image1, image2) = blazediff_shared::load_image_pair(base_path, compare_path)
-        .map_err(|e| invalid(format!("Failed to load images: {e}")))?;
+    let (image1, image2) = load(base_path, compare_path).map_err(invalid)?;
     compare_images(py, image1, image2, map_output, &options)
 }
 
@@ -246,8 +215,7 @@ fn compare_buffers(
         compression,
         quality,
     };
-    let (image1, image2) = blazediff_shared::decode_image_pair(base, comparison)
-        .map_err(|e| invalid(format!("Failed to load images: {e}")))?;
+    let (image1, image2) = decode(base, comparison).map_err(invalid)?;
     compare_images(py, image1, image2, map_output, &options)
 }
 
@@ -286,7 +254,7 @@ fn compare_rgba(
     let outcome = milo(
         Rgba8::new(base, width, height),
         Rgba8::new(comparison, width, height),
-        &options.milo(),
+        &milo_options(options.threads),
     )?;
     Ok(shape(py, outcome, &options))
 }
@@ -304,10 +272,10 @@ fn render_map<'py>(
     height: u32,
 ) -> PyResult<Bound<'py, PyBytes>> {
     let map = map_from_bytes(map)?;
-    let (width, height) = (width as usize, height as usize);
-    let mut output = vec![0u8; width * height * 4];
-    render_map_into(&mut output, width, height, &map);
-    Ok(PyBytes::new_bound(py, &output))
+    Ok(PyBytes::new_bound(
+        py,
+        &render_map_rgba(&map, width, height),
+    ))
 }
 
 #[pymodule]

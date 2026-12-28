@@ -4,18 +4,12 @@
 //! and interpret the result: a pixel diff for exact regions, a similarity
 //! metric for a coarse map. Both come out as the same `InterpretResult`.
 
+use crate::binding::{self, PixelError};
 use crate::{interpret, interpret_diff, ChangeSource};
 use blazediff::DiffOptions;
 use blazediff_shared::Image;
-use blazediff_ssim::{
-    hitchhikers_ssim, ms_ssim, ssim, HitchhikersOptions, MsSsimOptions, Plane, Rgba8, SsimOptions,
-};
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
-
-/// Score at or below which a map window counts as changed when locating
-/// regions with a similarity metric.
-const DEFAULT_REGION_FLOOR: f64 = 0.99;
 
 /// Options for the diff-driven path.
 #[napi(object)]
@@ -51,25 +45,19 @@ pub struct NapiRegion {
 }
 
 fn diff_options(options: &Option<NapiInterpretOptions>) -> DiffOptions {
-    let defaults = DiffOptions::default();
-    let Some(options) = options else {
-        return defaults;
-    };
-    DiffOptions {
-        threshold: options.threshold.unwrap_or(defaults.threshold),
-        // Interpret keeps its own default: AA pixels count unless asked.
-        antialiasing: options.antialiasing.unwrap_or(false),
-        ..defaults
+    match options {
+        Some(options) => binding::diff_options(options.threshold, options.antialiasing),
+        // Without an options object the pixel diff's own defaults apply.
+        None => DiffOptions::default(),
     }
 }
 
+fn load_failure(message: String) -> Error {
+    Error::new(Status::GenericFailure, message)
+}
+
 fn load(base: &str, comparison: &str) -> Result<(Image, Image)> {
-    blazediff_shared::load_image_pair(base, comparison).map_err(|e| {
-        Error::new(
-            Status::GenericFailure,
-            format!("Failed to load images: {e}"),
-        )
-    })
+    binding::load(base, comparison).map_err(load_failure)
 }
 
 fn to_value(result: crate::InterpretResult) -> Result<serde_json::Value> {
@@ -91,23 +79,18 @@ pub fn interpret_images(
     options: Option<NapiInterpretOptions>,
 ) -> Result<serde_json::Value> {
     let (image1, image2) = load(&base_path, &compare_path)?;
-    let opts = diff_options(&options);
-
-    // SAFETY: the diff writes every byte before the output is saved or copied.
-    let mut output = diff_output
-        .as_ref()
-        .map(|_| unsafe { Image::new_uninit(image1.width, image1.height) });
-    let result = interpret_diff(&image1, &image2, output.as_mut(), &opts).map_err(interpret_err)?;
-
-    if let (Some(path), Some(image)) = (&diff_output, &output) {
-        if result.diff_count > 0 {
-            let quality = options.as_ref().and_then(|o| o.quality).unwrap_or(90);
-            let compression = options.as_ref().and_then(|o| o.compression).unwrap_or(0);
-            blazediff_shared::save_image(image, path, compression, quality).map_err(|e| {
-                Error::new(Status::GenericFailure, format!("Failed to save diff: {e}"))
-            })?;
-        }
-    }
+    let result = binding::interpret_to_file(
+        &image1,
+        &image2,
+        diff_output.as_deref(),
+        &diff_options(&options),
+        options.as_ref().and_then(|o| o.compression),
+        options.as_ref().and_then(|o| o.quality),
+    )
+    .map_err(|e| match e {
+        PixelError::Interpret(e) => interpret_err(e),
+        PixelError::Save(message) => Error::new(Status::GenericFailure, message),
+    })?;
 
     to_value(result)
 }
@@ -119,12 +102,7 @@ pub fn interpret_buffers(
     comparison: &[u8],
     options: Option<NapiInterpretOptions>,
 ) -> Result<serde_json::Value> {
-    let (image1, image2) = blazediff_shared::decode_image_pair(base, comparison).map_err(|e| {
-        Error::new(
-            Status::GenericFailure,
-            format!("Failed to load images: {e}"),
-        )
-    })?;
+    let (image1, image2) = binding::decode(base, comparison).map_err(load_failure)?;
     let result =
         interpret_diff(&image1, &image2, None, &diff_options(&options)).map_err(interpret_err)?;
     to_value(result)
@@ -143,67 +121,15 @@ pub fn interpret_ssim(
 ) -> Result<serde_json::Value> {
     let (image1, image2) = load(&base_path, &compare_path)?;
 
-    let mut shared = SsimOptions::default();
-    if let Some(size) = options.as_ref().and_then(|o| o.window_size) {
-        if size == 0 {
-            return Err(Error::new(
-                Status::InvalidArg,
-                "windowSize must be greater than 0",
-            ));
-        }
-        shared.window_size = size as usize;
-    }
-
-    let plane = |image: &Image| {
-        Plane::from_rgba8(Rgba8::new(
-            &image.data,
-            image.width as usize,
-            image.height as usize,
-        ))
-        .map_err(|e| Error::new(Status::InvalidArg, e.to_string()))
-    };
-    let (plane1, plane2) = (plane(&image1)?, plane(&image2)?);
-
-    let metric = options
-        .as_ref()
-        .and_then(|o| o.metric.as_deref())
-        .unwrap_or("ssim")
-        .trim()
-        .to_ascii_lowercase()
-        .replace('_', "-");
-    let outcome = match metric.as_str() {
-        "ssim" => ssim(&plane1, &plane2, &shared),
-        "ms-ssim" | "msssim" | "multiscale-ssim" => {
-            ms_ssim(&plane1, &plane2, &shared, &MsSsimOptions::default())
-        }
-        "hitchhikers-ssim" | "hitchhikers" | "hssim" => {
-            hitchhikers_ssim(&plane1, &plane2, &shared, &HitchhikersOptions::default())
-        }
-        other => {
-            return Err(Error::new(
-                Status::InvalidArg,
-                format!(
-                    "Unknown metric '{other}'. Expected one of: ssim, ms-ssim, hitchhikers-ssim"
-                ),
-            ))
-        }
-    }
-    .map_err(|e| Error::new(Status::InvalidArg, e.to_string()))?;
-
-    let floor = options
-        .as_ref()
-        .and_then(|o| o.region_floor)
-        .unwrap_or(DEFAULT_REGION_FLOOR) as f32;
-
-    let result = interpret(
+    let result = binding::interpret_metric(
         &image1,
         &image2,
-        ChangeSource::Ssim {
-            outcome: &outcome,
-            floor,
-        },
+        options.as_ref().and_then(|o| o.metric.as_deref()),
+        options.as_ref().and_then(|o| o.window_size),
+        "windowSize",
+        options.as_ref().and_then(|o| o.region_floor),
     )
-    .map_err(interpret_err)?;
+    .map_err(|message| Error::new(Status::InvalidArg, message))?;
     to_value(result)
 }
 

@@ -38,6 +38,8 @@
 //! calibration; note the calibration tops out around 4.35 rather than 5 for
 //! identical input, so threshold on `raw_error`, not `mos`.
 
+#[cfg(any(feature = "napi", feature = "python"))]
+mod binding;
 mod conv;
 mod error;
 mod map;
