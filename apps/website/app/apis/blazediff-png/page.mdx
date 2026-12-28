@@ -11,13 +11,13 @@ A from-scratch PNG codec in Rust: **single-threaded, SIMD-first, with byte-exact
 ```toml
 # Cargo.toml
 [dependencies]
-blazediff-png = "0.0.1"
+blazediff-png = "6"
 ```
 
 The crate name is `blazediff-png`; the library imports as `blazediff_png`. Crate sources are available on [crates.io](https://crates.io/crates/blazediff-png).
 
 <Callout type="warning">
-  Experimental. Inside BlazeDiff it is opt-in behind the `BLAZEDIFF_PNG_ENABLED` environment variable while it stabilizes; spng stays the default and the defensive decode fallback.
+  Experimental. Inside BlazeDiff it writes every PNG. Decode is opt-in behind the `BLAZEDIFF_PNG_ENABLED` environment variable while it stabilizes; spng stays the default decoder and the defensive decode fallback.
 </Callout>
 
 ## Features
@@ -102,7 +102,7 @@ The inflate/compress seam is pluggable; everything else is pure Rust.
 | Feature | Backend | Use |
 | --- | --- | --- |
 | `zlib-backend` (default) | system zlib + libdeflate (C) | byte-exact spng parity, incl. accept/reject on malformed streams |
-| `rust-backend` | `zune-inflate` + `fdeflate` (pure Rust) | C-free native builds |
+| `rust-backend` | `zune-inflate` + `fdeflate` (pure Rust) | C-free native builds, with `default-features = false` |
 
 ## Where blazediff-png differs from spng
 

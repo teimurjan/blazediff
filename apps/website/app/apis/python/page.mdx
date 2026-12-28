@@ -24,9 +24,8 @@ A single `abi3-py38` wheel per platform serves every CPython ≥ 3.8 - no separa
 
 - **PNG, JPEG & QOI support** - auto-detected by file extension
 - **Paths or bytes** - pass file paths or encoded bytes in, blazediff handles decode + compare + encode
-- **SIMD-accelerated** - NEON on ARM, SSE4.1 on x86
+- **SIMD-accelerated** - NEON on ARM, AVX2 or SSE4.1 on x86
 - **Block-based optimization** - skips unchanged regions
-- **Interpret mode** - region detection, classification, severity scoring, human-readable summaries
 
 ## API Reference
 
@@ -129,14 +128,19 @@ diff("expected.jpg", "actual.jpg", "diff.jpg", quality=85)
 
 ### Interpret mode
 
-Structured analysis — change regions, classification (Addition, Deletion,
-Shift, ContentChange, ColorChange, RenderingNoise), severity scoring and
-human-readable summaries — is not part of the Python wheel. It lives in the
-[`blazediff-interpret`](/apis/blazediff-interpret) crate, reachable from a
-shell with its `blazediff-interpret` CLI:
+Structured analysis (change regions, classification, severity and
+human-readable summaries) is a separate package,
+[`blazediff-interpret`](https://pypi.org/project/blazediff-interpret/):
 
-```bash
-blazediff-interpret expected.png actual.png --json
+```sh
+pip install blazediff-interpret
+```
+
+```python
+import blazediff_interpret
+
+result = blazediff_interpret.interpret_images("expected.png", "actual.png")
+print(result["summary"])
 ```
 
 See [Interpret example →](/docs/difference-analysis) for the interactive demo.

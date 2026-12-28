@@ -19,18 +19,16 @@ cargo install blazediff
 ```toml
 # Cargo.toml
 [dependencies]
-blazediff = "*"
+blazediff = "8"
 ```
 
-Pre-built binaries (via `cargo install`) and crate sources are available on [crates.io](https://crates.io/crates/blazediff).
+Both build from source, including the vendored C codecs, so you need a C compiler and [CMake](https://cmake.org/). Linux and macOS also need the system zlib headers.
 
 ## Features
 
-- **PNG, JPEG & QOI support** with vendored libspng, libjpeg-turbo, and qoi-rust (no system dependencies)
+- **PNG, JPEG & QOI support** with vendored libspng and libjpeg-turbo, and the pure Rust `qoi` crate
 - **SIMD-accelerated** - NEON on ARM, AVX2 or SSE4.1 on x86
 - **Block-band scan** - walks one row of blocks at a time and runs the perceptual diff only on blocks with a pixel over the threshold, while the band is still in cache
-- **Interpret mode** - region detection, classification, severity scoring, human-readable summaries
-- **Cargo features** - opt into `napi` (Node.js bindings) or `python` (PyO3 bindings) when building from source
 
 ## CLI Usage
 
@@ -50,7 +48,7 @@ blazediff a.png b.png -o diff.qoi
 # pixelmatch 8 metric and the busiest 16×16 window, as JSON
 blazediff a.png b.png --metric oklab --window 16 --json
 
-# Structured interpretation (separate crate and binary)
+# Structured interpretation (separate crate and binary, see Interpret below)
 blazediff-interpret a.png b.png --json
 ```
 
@@ -164,9 +162,11 @@ All decoders return `Image` (RGBA8, tightly packed). Inputs can be mixed formats
 
 | Feature   | Purpose                                                 |
 | --------- | ------------------------------------------------------- |
-| (default) | Pure Rust library + CLI                                 |
+| `io`      | PNG, JPEG and QOI decode and encode. On by default      |
+| `cli`     | The `blazediff` binary. On by default                   |
 | `napi`    | N-API bindings used by `@blazediff/core-native` on NPM  |
 | `python`  | PyO3 bindings used by the `blazediff` package on PyPI   |
+| `wasm`    | wasm-bindgen bindings used by `@blazediff/core-wasm`    |
 
 The `napi` and `python` features are mutually exclusive build modes for distributing prebuilt artifacts; you don't need them when consuming the crate as a Rust dependency.
 
@@ -191,19 +191,13 @@ returns and ships its own `blazediff-interpret` binary.
 | `Shift`          | Post-hoc: region pair whose before-crop and after-crop hold the same content, matched by patch correlation |
 
 ```sh
+cargo install blazediff-interpret --features cli
+
 blazediff-interpret a.png b.png
 blazediff-interpret a.png b.png diff.png --json
 ```
 
 Severity tiers: `Low` (&lt;1%), `Medium` (1-10%), `High` (&gt;10%). See [Interpret example →](/docs/difference-analysis) for the interactive demo, and [INTERPRET.md](https://github.com/teimurjan/blazediff/blob/main/crates/blazediff/INTERPRET.md) for the full algorithm spec.
-
-## Vendored libraries
-
-- [libspng](https://libspng.org/) - fast PNG decoding/encoding with SIMD
-- [libjpeg-turbo](https://libjpeg-turbo.org/) - high-performance JPEG codec with SIMD
-- [qoi-rust](https://github.com/aldanor/qoi-rust) - QOI (Quite OK Image) format
-
-No system C dependencies; the crate builds standalone with a recent Rust toolchain.
 
 ## Links
 

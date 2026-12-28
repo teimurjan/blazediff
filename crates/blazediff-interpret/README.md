@@ -7,17 +7,17 @@ says *what* changed in each one — not just where.
 use blazediff_interpret::{interpret, ChangeSource};
 
 // From a pixel diff — what `blazediff` does.
-// `diff` is the `DiffResult` that `blazediff::diff` returned.
+// `diff` is what `blazediff::diff` returned. Run it with `mask_options(&options)`,
+// or call `interpret_diff`, which does both steps.
 let result = interpret(&expected, &actual, ChangeSource::Diff {
     result: &diff,
     output: &diff_image,
 })?;
 
 // From a similarity map — what `blazediff-ssim` does.
-let result = interpret(&expected, &actual, ChangeSource::ScoreMap {
-    map: &outcome.map,
-    width: outcome.map_width,
-    height: outcome.map_height,
+// `outcome` is what a `blazediff_ssim` metric returned.
+let result = interpret(&expected, &actual, ChangeSource::Ssim {
+    outcome: &outcome,
     floor: 0.99,
 })?;
 
@@ -38,12 +38,12 @@ it today:
 | Producer | `ChangeSource` | How it finds regions |
 | --- | --- | --- |
 | [`blazediff`](https://crates.io/crates/blazediff) | `Diff` | connected components over a pixel-diff mask |
-| [`blazediff-ssim`](https://crates.io/crates/blazediff-ssim) | `ScoreMap` | thresholding a local SSIM score map |
+| [`blazediff-ssim`](https://crates.io/crates/blazediff-ssim) | `Ssim` | thresholding a local SSIM score map |
 | your code | `Regions` | DOM rectangles, a JS-side diff, a crop list — anything |
 
 All three call the same function and get identical treatment; only the description of *where*
-differs. `blazediff` and `blazediff-ssim` are independent of each other, so a classifier living in
-either would be unreachable from the other. It sits below both instead.
+differs. `blazediff` and `blazediff-ssim` are independent of each other, so the classifier lives in
+neither. It depends on both and consumes what they return.
 
 ## Coarse regions are fine
 
@@ -70,7 +70,9 @@ actually-changed pixels, never windows.
 | Item | Purpose |
 | --- | --- |
 | `interpret` | the entry point: a `ChangeSource` in, a full `InterpretResult` out |
-| `ChangeSource` | `Diff` (a pixel diff's output + counts), `ScoreMap` (a similarity map), or `Regions` |
+| `interpret_diff` | run a pixel diff and interpret it in one call |
+| `mask_options` | the diff options that make its output readable as a mask |
+| `ChangeSource` | `Diff` (a pixel diff's output + counts), `Ssim` (a metric outcome), or `Regions` |
 | `classify_region` / `classify_regions` | classify against a mask you already hold |
 | `detect_regions` | connected components over a boolean mask |
 | `merge_overlapping_components` | fuse fragmented components whose bboxes overlap or nearly touch |
