@@ -1,6 +1,6 @@
 {
 	"name": "@blazediff/jest",
-	"version": "2.0.5",
+	"version": "2.0.6",
 	"description": "Jest matcher for visual regression testing with blazediff",
 	"private": false,
 	"publishConfig": {

@@ -1,5 +1,11 @@
 # @blazediff/ssim
 
+## 2.0.1
+
+### Patch Changes
+
+- 6899cee: `ssim()` now throws a clear `RangeError` for images smaller than its window, instead of crashing with `Invalid typed array length` or returning `NaN` or `1`.
+
 ## 2.0.0
 
 ### Major Changes

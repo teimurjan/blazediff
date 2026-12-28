@@ -1,5 +1,15 @@
 # @blazediff/cli
 
+## 6.0.6
+
+### Patch Changes
+
+- Updated dependencies [6899cee]
+- Updated dependencies [1d1d574]
+  - @blazediff/ssim@2.0.1
+  - @blazediff/gmsd@2.0.1
+  - @blazediff/interpret-native@7.1.3
+
 ## 6.0.5
 
 ### Patch Changes

@@ -1,5 +1,7 @@
 # @blazediff/interpret-native-linux-arm64
 
+## 7.1.3
+
 ## 7.1.2
 
 ## 7.1.1

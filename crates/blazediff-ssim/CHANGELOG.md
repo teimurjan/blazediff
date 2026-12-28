@@ -1,5 +1,11 @@
 # @blazediff/rust-ssim
 
+## 6.2.3
+
+### Patch Changes
+
+- 4adb5a1: Share the SSIM option parsing and dispatch between the N-API and Python bindings.
+
 ## 6.2.2
 
 ### Patch Changes
