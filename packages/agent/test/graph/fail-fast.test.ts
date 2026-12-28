@@ -19,7 +19,6 @@ function captureState(id: string): CaptureStateType {
 		options: {
 			baseUrl: "http://127.0.0.1:4000",
 			cwd: "/tmp/blazediff-agent-test",
-			concurrency: 1,
 			emitDiffPng: true,
 			judge: "none",
 			baselinesDir: "/tmp/blazediff-agent-test/baselines",

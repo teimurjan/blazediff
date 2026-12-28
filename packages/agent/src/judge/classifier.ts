@@ -7,7 +7,7 @@
  * model's vision encoder loads but is never exercised.
  *
  * Exposes a holder factory (`createClassifierRunnerHolder`) mirroring
- * `vision.ts`. The CLI uses the default singleton; tests inject their own.
+ * `vision.ts`. Each local judge makes its own holder; tests inject a factory.
  */
 
 import { loadTransformersModel } from "./transformers";
@@ -79,7 +79,7 @@ async function defaultFactory(): Promise<ClassifierRunner> {
 /**
  * Create a fresh holder. The first `get()` invokes `factory` and memoizes the
  * resulting promise; subsequent calls reuse it. Construct one per judge
- * instance — the CLI uses the default singleton below; tests inject their own.
+ * instance.
  */
 export function createClassifierRunnerHolder(
 	factory: ClassifierRunnerFactory = defaultFactory,
@@ -92,8 +92,3 @@ export function createClassifierRunnerHolder(
 		},
 	};
 }
-
-/** Default singleton: one model load per CLI process. */
-const defaultHolder = createClassifierRunnerHolder();
-export const getClassifierRunner = (): Promise<ClassifierRunner> =>
-	defaultHolder.get();

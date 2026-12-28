@@ -6,7 +6,7 @@ import { noneJudge } from "./none";
 import type { Judge, JudgeBackend, LocalModel } from "./types";
 
 export type { JudgmentRequest } from "./persist";
-export { signatureOf, writeJudgments } from "./persist";
+export { writeJudgments } from "./persist";
 export type {
 	Judge,
 	JudgeBackend,
@@ -14,7 +14,6 @@ export type {
 	JudgeOutput,
 	JudgmentRequestRegion,
 	LocalModel,
-	VerdictFile,
 } from "./types";
 
 export function resolveJudge(

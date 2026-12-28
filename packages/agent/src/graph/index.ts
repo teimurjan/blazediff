@@ -260,7 +260,6 @@ export async function runGraph(opts: RunOptions): Promise<CheckReport> {
 					baseUrl: opts.baseUrl ?? "",
 					cwd,
 					threshold: opts.threshold,
-					concurrency,
 					emitDiffPng: opts.emitDiffPng ?? true,
 					judge: opts.judge ?? "none",
 					model: opts.model ?? DEFAULT_LOCAL_MODEL,

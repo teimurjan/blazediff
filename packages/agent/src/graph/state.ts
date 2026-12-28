@@ -12,7 +12,6 @@ export interface GraphOptions {
 	baseUrl: string;
 	cwd: string;
 	threshold?: number;
-	concurrency: number;
 	emitDiffPng: boolean;
 	judge: JudgeBackend;
 	/** Vision model for `judge: "local"`; ignored by the other backends. */
