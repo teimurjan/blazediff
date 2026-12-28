@@ -161,6 +161,55 @@ export async function getOrCreateSnapshot(
 				? "new"
 				: options.updateSnapshots;
 
+	// A raw PNG buffer is written as is, with no decode and encode.
+	const saveReceived = async (path: string): Promise<void> => {
+		if (rawPngBuffer) {
+			saveRawPNGBuffer(path, rawPngBuffer);
+			return;
+		}
+		const image = isFilePath(received)
+			? await loadImage(received)
+			: isImageData(received)
+				? received
+				: await normalize(received);
+		await savePNG(path, image.data, image.width, image.height);
+	};
+
+	// Remove the received and diff files that an earlier failure left
+	const removeFailureFiles = (): void => {
+		if (existsSync(receivedPath)) unlinkSync(receivedPath);
+		if (existsSync(diffPath)) unlinkSync(diffPath);
+	};
+
+	const report = (
+		pass: boolean,
+		snapshotCreated: boolean,
+		result?: RunComparisonResult,
+	): string =>
+		formatMessage({
+			pass,
+			method: options.method,
+			snapshotCreated,
+			baselinePath,
+			receivedPath,
+			diffPath,
+			diffCount: result?.diffCount,
+			diffPercentage: result?.diffPercentage,
+			score: result?.score,
+			threshold: options.failureThreshold ?? 0,
+			thresholdType: options.failureThresholdType ?? "pixel",
+			updateCommand: options.updateCommand,
+		});
+
+	const writtenBaseline = (
+		snapshotStatus: "added" | "updated",
+	): ComparisonResult => ({
+		pass: true,
+		message: report(true, true),
+		baselinePath,
+		snapshotStatus,
+	});
+
 	// Create new snapshot if baseline doesn't exist and mode allows
 	const shouldCreateNew =
 		!baselineExists &&
@@ -168,50 +217,8 @@ export async function getOrCreateSnapshot(
 		(updateMode === "new" || updateMode === "all");
 
 	if (shouldCreateNew) {
-		// Fast path: if we have the raw PNG buffer, write it directly (no decode/encode)
-		if (rawPngBuffer) {
-			saveRawPNGBuffer(baselinePath, rawPngBuffer);
-		} else if (isFilePath(received)) {
-			const img = await loadImage(received);
-			await savePNG(baselinePath, img.data, img.width, img.height);
-		} else if (isImageData(received)) {
-			await savePNG(
-				baselinePath,
-				received.data,
-				received.width,
-				received.height,
-			);
-		} else {
-			const normalized = await normalize(received);
-			await savePNG(
-				baselinePath,
-				normalized.data,
-				normalized.width,
-				normalized.height,
-			);
-		}
-
-		const message = formatMessage({
-			pass: true,
-			method: options.method,
-			snapshotCreated: true,
-			baselinePath,
-			receivedPath,
-			diffPath,
-			diffCount: 0,
-			diffPercentage: 0,
-			score: 0,
-			threshold: options.failureThreshold ?? 0,
-			thresholdType: options.failureThresholdType ?? "pixel",
-			updateCommand: options.updateCommand,
-		});
-
-		return {
-			pass: true,
-			message,
-			baselinePath,
-			snapshotStatus: "added",
-		};
+		await saveReceived(baselinePath);
+		return writtenBaseline("added");
 	}
 
 	// core-native reads the input as given; the other methods need decoded pixels.
@@ -245,28 +252,11 @@ export async function getOrCreateSnapshot(
 	const pass = checkThreshold(options.method, result, options);
 
 	if (pass) {
-		// Clean up received/diff files on success
-		if (existsSync(receivedPath)) unlinkSync(receivedPath);
-		if (existsSync(diffPath)) unlinkSync(diffPath);
-
-		const message = formatMessage({
-			pass,
-			method: options.method,
-			snapshotCreated: false,
-			baselinePath,
-			receivedPath,
-			diffPath,
-			diffCount: result.diffCount,
-			diffPercentage: result.diffPercentage,
-			score: result.score,
-			threshold: options.failureThreshold ?? 0,
-			thresholdType: options.failureThresholdType ?? "pixel",
-			updateCommand: options.updateCommand,
-		});
+		removeFailureFiles();
 
 		return {
 			pass: true,
-			message,
+			message: report(true, false, result),
 			diffCount: result.diffCount,
 			diffPercentage: result.diffPercentage,
 			score: result.score,
@@ -277,63 +267,13 @@ export async function getOrCreateSnapshot(
 
 	// If update mode is 'all' and images differ, update the baseline
 	if (updateMode === "all") {
-		// For raw PNG buffers in updateAll mode, use direct write
-		if (rawPngBuffer) {
-			saveRawPNGBuffer(baselinePath, rawPngBuffer);
-		} else if (isFilePath(normalizedReceived)) {
-			const img = await loadImage(normalizedReceived);
-			await savePNG(baselinePath, img.data, img.width, img.height);
-		} else if (isImageData(normalizedReceived)) {
-			await savePNG(
-				baselinePath,
-				normalizedReceived.data,
-				normalizedReceived.width,
-				normalizedReceived.height,
-			);
-		}
-
-		// Clean up any old received/diff files
-		if (existsSync(receivedPath)) unlinkSync(receivedPath);
-		if (existsSync(diffPath)) unlinkSync(diffPath);
-
-		const message = formatMessage({
-			pass: true,
-			method: options.method,
-			snapshotCreated: true,
-			baselinePath,
-			receivedPath,
-			diffPath,
-			diffCount: 0,
-			diffPercentage: 0,
-			score: 0,
-			threshold: options.failureThreshold ?? 0,
-			thresholdType: options.failureThresholdType ?? "pixel",
-			updateCommand: options.updateCommand,
-		});
-
-		return {
-			pass: true,
-			message,
-			baselinePath,
-			snapshotStatus: "updated",
-		};
+		await saveReceived(baselinePath);
+		removeFailureFiles();
+		return writtenBaseline("updated");
 	}
 
 	// Save received image for debugging
-	// For raw PNG buffers, use direct write
-	if (rawPngBuffer) {
-		saveRawPNGBuffer(receivedPath, rawPngBuffer);
-	} else if (isFilePath(normalizedReceived)) {
-		const img = await loadImage(normalizedReceived);
-		await savePNG(receivedPath, img.data, img.width, img.height);
-	} else if (isImageData(normalizedReceived)) {
-		await savePNG(
-			receivedPath,
-			normalizedReceived.data,
-			normalizedReceived.width,
-			normalizedReceived.height,
-		);
-	}
+	await saveReceived(receivedPath);
 
 	// core-native already wrote its diff to diffPath.
 	if (result.diffOutput) {
@@ -343,24 +283,9 @@ export async function getOrCreateSnapshot(
 		await savePNG(diffPath, result.diffOutput, dims.width, dims.height);
 	}
 
-	const message = formatMessage({
-		pass,
-		method: options.method,
-		snapshotCreated: false,
-		baselinePath,
-		receivedPath,
-		diffPath,
-		diffCount: result.diffCount,
-		diffPercentage: result.diffPercentage,
-		score: result.score,
-		threshold: options.failureThreshold ?? 0,
-		thresholdType: options.failureThresholdType ?? "pixel",
-		updateCommand: options.updateCommand,
-	});
-
 	return {
 		pass: false,
-		message,
+		message: report(false, false, result),
 		diffCount: result.diffCount,
 		diffPercentage: result.diffPercentage,
 		score: result.score,
