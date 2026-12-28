@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
 	childrenOf,
-	findOrphanedSubEntries,
 	isDerived,
 	isEntryStale,
 	makeEntry,
@@ -81,7 +80,7 @@ describe("isEntryStale", () => {
 	});
 });
 
-describe("childrenOf / findOrphanedSubEntries", () => {
+describe("childrenOf", () => {
 	const manifest: Manifest = {
 		version: 1,
 		configHash: "",
@@ -108,12 +107,6 @@ describe("childrenOf / findOrphanedSubEntries", () => {
 	it("lists children of a base entry", () => {
 		expect(childrenOf(manifest, "weather").map((e) => e.id)).toEqual([
 			"weather__menu",
-		]);
-	});
-
-	it("finds derived entries whose parent is gone", () => {
-		expect(findOrphanedSubEntries(manifest).map((e) => e.id)).toEqual([
-			"ghost__menu",
 		]);
 	});
 });

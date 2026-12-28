@@ -19,5 +19,3 @@ export const paths = (cwd: string = process.cwd()) => {
 		serverPid: path.join(root, "dev-server.pid"),
 	};
 };
-
-export type AgentPaths = ReturnType<typeof paths>;

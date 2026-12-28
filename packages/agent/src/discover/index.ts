@@ -1,7 +1,6 @@
 import type { DiscoveredRoute, DiscoveryConfig } from "../types";
 import { crawlRoutes } from "./crawl";
 import {
-	type CollapseResult,
 	collapseTemplates,
 	DEFAULT_SAMPLE_THRESHOLD,
 	DEFAULT_SAMPLES_PER_TEMPLATE,
@@ -69,7 +68,3 @@ export async function discover(
 					.routes;
 	return routes.sort((a, b) => a.url.localeCompare(b.url));
 }
-
-export { crawlRoutes, collapseTemplates };
-export type { CollapseResult, TemplateSampling };
-export type { DiscoveryConfig } from "../types";

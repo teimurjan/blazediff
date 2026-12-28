@@ -1,6 +1,5 @@
 import path from "node:path";
 import pc from "picocolors";
-import type { VerdictLabel } from "../diff/verdict";
 import type { CheckResult } from "../types";
 
 /**
@@ -26,20 +25,6 @@ export function statusGlyph(status: Status | string): string {
 			return pc.yellow("!");
 		default:
 			return pc.red("✗");
-	}
-}
-
-/** Color a verdict label by how alarming it is. */
-export function labelColor(label: VerdictLabel | string): string {
-	switch (label) {
-		case "regression-likely":
-			return pc.red(label);
-		case "intentional-likely":
-			return pc.cyan(label);
-		case "noise-likely":
-			return pc.dim(label);
-		default:
-			return pc.yellow(label);
 	}
 }
 

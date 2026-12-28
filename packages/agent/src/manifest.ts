@@ -170,14 +170,6 @@ export function childrenOf(
 	return manifest.entries.filter((e) => e.parent === parentId);
 }
 
-/** Derived entries whose parent base entry no longer exists in the manifest. */
-export function findOrphanedSubEntries(manifest: Manifest): ManifestEntry[] {
-	const ids = new Set(manifest.entries.map((e) => e.id));
-	return manifest.entries.filter(
-		(e) => isDerived(e) && e.parent != null && !ids.has(e.parent),
-	);
-}
-
 export function isEntryStale(entry: ManifestEntry): boolean {
 	const recomputed = hashMaterial({
 		url: entry.url,
