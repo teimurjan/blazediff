@@ -20,15 +20,19 @@
 #[cfg(any(feature = "napi", feature = "python"))]
 mod binding;
 mod chroma;
+mod classify;
 mod color_delta;
 mod content_analysis;
+mod error;
 mod gradient;
 mod interpretation;
+mod mask;
 #[cfg(feature = "napi")]
 mod napi;
 #[cfg(feature = "python")]
 mod python;
 mod region;
+mod score_map;
 mod severity;
 mod shape;
 mod shifts;
@@ -44,85 +48,24 @@ pub mod test_helpers;
 pub mod types;
 
 use blazediff::{DiffOptions, DiffResult};
-use blazediff_shared::yiq::color_delta;
 use blazediff_shared::{rgba_len, Image};
 use blazediff_ssim::SsimOutcome;
-use chroma::compute_chroma_stats;
-use color_delta::compute_color_delta;
-use content_analysis::analyze_content;
-use gradient::{compute_gradient_stats, compute_luminance_ncc};
-use interpretation::classify_change_type;
-use shape::{classify_shape, compute_shape_stats};
-
-use spatial::classify_position;
+use classify::{classify_coarse, classify_region_with_mask, count_masked_union};
 use types::ChangeType;
 
-/// YIQ squared-delta floor for treating a pixel as actually changed.
-/// 100.0 corresponds to a YIQ-weighted distance of 10, roughly equivalent to
-/// a perceptual delta of ~0.017 — filters near-identical pixels without
-/// throwing away genuine edits.
+// Exposed for producers that already hold an exact per-pixel mask and so must
+// not go through `classify_regions`, which refines a coarse one.
+pub use classify::{classify_region, classify_regions};
+pub use error::InterpretError;
+pub use mask::{mask_options, recolor_output};
 pub use region::{
     detect_regions, extract_change_mask, merge_overlapping_components, ChangeDensity, ComponentInfo,
 };
+pub use score_map::regions_from_score_map;
 pub use severity::classify_severity;
-// Exposed for producers that already hold an exact per-pixel mask and so must
-// not go through `classify_regions`, which refines a coarse one.
 pub use shifts::detect_shifts;
 pub use summary::build_summary;
 pub use types::{BoundingBox, ChangeRegion, ChangeSeverity, InterpretResult};
-
-/// Why a set of regions could not be interpreted.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum InterpretError {
-    /// The two images are not the same size, so one mask cannot describe both.
-    SizeMismatch {
-        img1_width: u32,
-        img1_height: u32,
-        img2_width: u32,
-        img2_height: u32,
-    },
-    /// A supplied region falls outside the image. Regions arrive from callers
-    /// now — including across the wasm and N-API boundaries — so this is a
-    /// rejection rather than an out-of-bounds panic.
-    RegionOutOfBounds {
-        bbox: BoundingBox,
-        width: u32,
-        height: u32,
-    },
-    /// The diff or metric this was asked to interpret failed first.
-    Producer(String),
-}
-
-impl std::fmt::Display for InterpretError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            InterpretError::SizeMismatch {
-                img1_width,
-                img1_height,
-                img2_width,
-                img2_height,
-            } => write!(
-                f,
-                "Image sizes do not match: {}x{} vs {}x{}",
-                img1_width, img1_height, img2_width, img2_height
-            ),
-            InterpretError::RegionOutOfBounds {
-                bbox,
-                width,
-                height,
-            } => write!(
-                f,
-                "Region {}x{} at ({}, {}) falls outside the {}x{} image",
-                bbox.width, bbox.height, bbox.x, bbox.y, width, height
-            ),
-            InterpretError::Producer(e) => write!(f, "{}", e),
-        }
-    }
-}
-
-impl std::error::Error for InterpretError {}
-
-const REFINE_DELTA_FLOOR_SQ: f32 = 100.0;
 
 /// Components below this size never survive detection: single-digit-pixel
 /// specks are compression jitter at any image scale.
@@ -144,153 +87,6 @@ const MERGE_SLACK_Y: u32 = 8;
 const MARGIN_DIVISOR: u32 = 3;
 const MARGIN_MIN: u32 = 2;
 const MARGIN_MAX: u32 = 12;
-
-/// Refine a coarse mask down to the actually-changed pixels inside the given
-/// bboxes. Pixels marked true in `input_mask` but with a tiny YIQ delta between
-/// `img1` and `img2` are dropped. Used by classifier-only paths so callers can
-/// pass a bbox-filled mask without polluting statistics with unchanged content.
-fn refine_change_mask_in_bboxes(
-    img1: &Image,
-    img2: &Image,
-    input_mask: &[bool],
-    bboxes: &[types::BoundingBox],
-    width: u32,
-) -> Vec<bool> {
-    let pixels1 = img1.as_u32();
-    let pixels2 = img2.as_u32();
-    let mut refined = input_mask.to_vec();
-    for bbox in bboxes {
-        let mut survivors = 0u32;
-        let mut any_delta = false;
-        for y in bbox.y..bbox.y + bbox.height {
-            for x in bbox.x..bbox.x + bbox.width {
-                let idx = (y * width + x) as usize;
-                if !refined[idx] {
-                    continue;
-                }
-                let delta = color_delta(pixels1[idx], pixels2[idx], idx).abs() as f32;
-                if delta < REFINE_DELTA_FLOOR_SQ {
-                    refined[idx] = false;
-                    any_delta |= delta > 0.0;
-                } else {
-                    survivors += 1;
-                }
-            }
-        }
-        // A caller claimed a change here and the pixels do differ, just all
-        // below the floor (a sub-threshold edit, e.g. a subtle uniform
-        // recolor). Refining to nothing would erase the region and zero out
-        // every statistic, so keep the caller's mask for this bbox. Byte-
-        // identical content stays refined away.
-        if survivors == 0 && any_delta {
-            for y in bbox.y..bbox.y + bbox.height {
-                for x in bbox.x..bbox.x + bbox.width {
-                    let idx = (y * width + x) as usize;
-                    refined[idx] = input_mask[idx];
-                }
-            }
-        }
-    }
-    refined
-}
-
-fn count_mask_pixels(mask: &[bool], bbox: &types::BoundingBox, width: u32) -> u32 {
-    let mut pixel_count = 0u32;
-    for y in bbox.y..bbox.y + bbox.height {
-        for x in bbox.x..bbox.x + bbox.width {
-            if mask[(y * width + x) as usize] {
-                pixel_count += 1;
-            }
-        }
-    }
-    pixel_count
-}
-
-fn classify_region_with_mask(
-    img1: &Image,
-    img2: &Image,
-    mask: &[bool],
-    bbox: types::BoundingBox,
-) -> ChangeRegion {
-    let width = img1.width;
-    let height = img1.height;
-    let total_pixels = (width * height) as f64;
-    let pixel_count = count_mask_pixels(mask, &bbox, width);
-    let percentage = if total_pixels > 0.0 {
-        100.0 * pixel_count as f64 / total_pixels
-    } else {
-        0.0
-    };
-    let shape_stats = compute_shape_stats(mask, width, &bbox, pixel_count);
-    let shape = classify_shape(&shape_stats);
-    let position = classify_position(&bbox, width, height);
-
-    let color_delta = compute_color_delta(img1, img2, mask, &bbox, width);
-    let gradient_stats = compute_gradient_stats(img1, img2, mask, &bbox, width, height);
-    let luminance_ncc = compute_luminance_ncc(img1, img2, mask, &bbox, width);
-    let content = analyze_content(img1, img2, mask, &bbox, width, height);
-    let chroma_stats = compute_chroma_stats(img1, img2, mask, &bbox, width);
-    let (change_type, signals) = classify_change_type(
-        &content,
-        &color_delta,
-        &gradient_stats,
-        &shape_stats,
-        &chroma_stats,
-        &bbox,
-        luminance_ncc,
-    );
-
-    ChangeRegion {
-        bbox,
-        pixel_count,
-        percentage,
-        position,
-        shape,
-        shape_stats,
-        change_type,
-        signals,
-        confidence: signals.confidence,
-        color_delta,
-        gradient: gradient_stats,
-        chroma: chroma_stats,
-    }
-}
-
-/// Classify a known change region against a provided full-image change mask.
-///
-/// The mask is evaluated only inside `bbox`, so callers may pass a sparse mask
-/// with one or more labeled regions already marked.
-pub fn classify_region(
-    img1: &Image,
-    img2: &Image,
-    mask: &[bool],
-    bbox: types::BoundingBox,
-) -> ChangeRegion {
-    classify_region_with_mask(img1, img2, mask, bbox)
-}
-
-/// Classify multiple known regions, then run the same shift relabeling pass used
-/// by `interpret()` so classifier-only verification can evaluate final labels.
-///
-/// The caller-supplied `mask` may be coarse (e.g., bbox-filled for verifier
-/// tooling); we refine it to actually-changed pixels inside each bbox before
-/// classification so per-pixel statistics aren't diluted by unchanged content.
-pub fn classify_regions(
-    img1: &Image,
-    img2: &Image,
-    mask: &[bool],
-    bboxes: &[types::BoundingBox],
-) -> Vec<ChangeRegion> {
-    let width = img1.width;
-    let refined = refine_change_mask_in_bboxes(img1, img2, mask, bboxes, width);
-    let mut regions: Vec<ChangeRegion> = bboxes
-        .iter()
-        .copied()
-        .map(|bbox| classify_region_with_mask(img1, img2, &refined, bbox))
-        .collect();
-    detect_shifts(&mut regions, img1, img2, &refined, width);
-    regions
-}
 
 /// Where the change information came from.
 ///
@@ -321,48 +117,6 @@ pub enum ChangeSource<'a> {
     /// Regions the caller already knows — DOM rectangles, a crop list, anything.
     /// Refined like a score map, so they may be as coarse as you like.
     Regions(&'a [BoundingBox]),
-}
-
-/// Stable non-grayscale marker colors, so a mask can be read back out of a
-/// diff visualization whatever colours the caller asked for — including
-/// grayscale ones, which would otherwise be indistinguishable from background.
-const MASK_DIFF_COLOR: [u8; 3] = [255, 0, 0];
-const MASK_DIFF_COLOR_ALT: [u8; 3] = [0, 0, 255];
-const MASK_AA_COLOR: [u8; 3] = [255, 255, 0];
-
-/// The [`DiffOptions`] a diff must run with for [`ChangeSource::Diff`] to be
-/// able to recover its mask.
-///
-/// Everything except the three marker colours is taken from `options`, so
-/// threshold and anti-aliasing behave exactly as the caller asked.
-pub fn mask_options(options: &DiffOptions) -> DiffOptions {
-    DiffOptions {
-        render: blazediff::RenderOptions {
-            aa_color: MASK_AA_COLOR,
-            diff_color: MASK_DIFF_COLOR,
-            diff_color_alt: Some(MASK_DIFF_COLOR_ALT),
-            ..options.render.clone()
-        },
-        ..options.clone()
-    }
-}
-
-/// Repaint a mask-coloured visualization in the caller's palette.
-///
-/// Call it after [`interpret`] has read the mask, never before.
-pub fn recolor_output(output: &mut Image, options: &DiffOptions) {
-    let render = &options.render;
-    let diff_color_alt = render.diff_color_alt.unwrap_or(render.diff_color);
-
-    for pixel in output.data.chunks_exact_mut(4) {
-        let color = match [pixel[0], pixel[1], pixel[2]] {
-            MASK_DIFF_COLOR => render.diff_color,
-            MASK_DIFF_COLOR_ALT => diff_color_alt,
-            MASK_AA_COLOR => render.aa_color,
-            _ => continue,
-        };
-        pixel[..3].copy_from_slice(&color);
-    }
 }
 
 /// Run a pixel diff and interpret it, optionally keeping the visualization.
@@ -600,81 +354,6 @@ pub fn interpret(
     })
 }
 
-/// Classify boxes that may be coarser than a pixel: fill them into a mask,
-/// refine that against the source pixels, then measure.
-fn classify_coarse(
-    image1: &Image,
-    image2: &Image,
-    boxes: &[BoundingBox],
-) -> Result<(Vec<ChangeRegion>, Vec<bool>), InterpretError> {
-    let (width, height) = (image1.width, image1.height);
-    let total_pixels = (width as f64) * (height as f64);
-
-    for bbox in boxes {
-        // u32 arithmetic, so check the sums for overflow rather than trusting
-        // `x + width <= image_width` to stay in range.
-        let right = bbox.x.checked_add(bbox.width);
-        let bottom = bbox.y.checked_add(bbox.height);
-        let fits = matches!((right, bottom), (Some(r), Some(b)) if r <= width && b <= height);
-        if !fits {
-            return Err(InterpretError::RegionOutOfBounds {
-                bbox: *bbox,
-                width,
-                height,
-            });
-        }
-    }
-
-    let mut mask = vec![false; (width * height) as usize];
-    for bbox in boxes {
-        for y in bbox.y..bbox.y + bbox.height {
-            let row = (y * width) as usize;
-            mask[row + bbox.x as usize..row + (bbox.x + bbox.width) as usize].fill(true);
-        }
-    }
-    let refined = refine_change_mask_in_bboxes(image1, image2, &mask, boxes, width);
-
-    let regions = boxes
-        .iter()
-        .copied()
-        .map(|bbox| {
-            let mut region = classify_region_with_mask(image1, image2, &refined, bbox);
-            region.percentage = if total_pixels > 0.0 {
-                100.0 * region.pixel_count as f64 / total_pixels
-            } else {
-                0.0
-            };
-            region
-        })
-        .collect();
-
-    Ok((regions, refined))
-}
-
-/// Count the changed pixels under `regions`, charging one shared by two boxes
-/// only once.
-///
-/// Overlap is normal for a coarse source — DOM rectangles nest and overlap —
-/// and summing each region's own `pixel_count` would count the shared pixels
-/// twice, which can push `diff_percentage` past 100%. Each pixel is cleared as
-/// it is counted, so a second box over it finds nothing left to count.
-fn count_masked_union(mask: &mut [bool], width: u32, regions: &[ChangeRegion]) -> u32 {
-    let mut count = 0;
-    for region in regions {
-        let bbox = region.bbox;
-        for y in bbox.y..bbox.y + bbox.height {
-            let row = (y * width) as usize;
-            for pixel in &mut mask[row + bbox.x as usize..row + (bbox.x + bbox.width) as usize] {
-                if *pixel {
-                    *pixel = false;
-                    count += 1;
-                }
-            }
-        }
-    }
-    count
-}
-
 #[cfg(test)]
 mod region_entry_tests {
     use super::*;
@@ -782,137 +461,6 @@ mod region_entry_tests {
                 "{out:?} should be rejected"
             );
         }
-    }
-}
-
-/// Turn a lower-resolution scalar score map into regions in image coordinates.
-///
-/// This is how a similarity metric becomes a region producer: threshold its
-/// local map at `floor`, take connected components at map resolution, then
-/// scale each box back up. The result is deliberately coarse — a box is only
-/// ever as precise as the map's grid — but [`interpret`] refines
-/// against the source pixels before measuring anything, so the statistics it
-/// derives are still per-pixel.
-///
-/// Scores are "higher is more similar", matching `blazediff-ssim`, so a cell
-/// counts as changed when it falls *below* `floor`. `NaN` cells count as
-/// changed: `ms-ssim` with product pooling yields `NaN` on globally
-/// anticorrelated content, which is emphatically not a match.
-pub fn regions_from_score_map(
-    map: &[f32],
-    map_width: usize,
-    map_height: usize,
-    width: u32,
-    height: u32,
-    floor: f32,
-) -> Vec<BoundingBox> {
-    if map_width == 0 || map_height == 0 || width == 0 || height == 0 {
-        return Vec::new();
-    }
-    if map.len() < map_width * map_height {
-        return Vec::new();
-    }
-
-    let changed: Vec<bool> = map[..map_width * map_height]
-        .iter()
-        .map(|score| !(*score >= floor))
-        .collect();
-
-    // Map cell `m` covers image pixels [m * size / map_size, (m + 1) * size / map_size),
-    // so the same floor division gives both edges and the cells tile the image
-    // exactly. Rounding the upper edge up instead would widen every box by a
-    // pixel and make the boxes of two adjacent components overlap.
-    let scale =
-        |m: u32, size: u32, map_size: u32| (m as u64 * size as u64 / map_size as u64) as u32;
-
-    detect_regions(&changed, map_width as u32, map_height as u32)
-        .into_iter()
-        .filter_map(|component| {
-            let bbox = component.bbox;
-            let x = scale(bbox.x, width, map_width as u32);
-            let y = scale(bbox.y, height, map_height as u32);
-            let right = scale(bbox.x + bbox.width, width, map_width as u32);
-            let bottom = scale(bbox.y + bbox.height, height, map_height as u32);
-            // A map cell can scale to zero pixels when the map is larger than
-            // the image, which `ssim`'s 'valid' convolution never produces but
-            // a caller-supplied map might.
-            (right > x && bottom > y).then_some(BoundingBox {
-                x,
-                y,
-                width: right - x,
-                height: bottom - y,
-            })
-        })
-        .collect()
-}
-
-#[cfg(test)]
-mod score_map_tests {
-    use super::*;
-
-    #[test]
-    fn an_all_similar_map_yields_no_regions() {
-        let map = vec![1.0f32; 4 * 4];
-        assert!(regions_from_score_map(&map, 4, 4, 64, 64, 0.99).is_empty());
-    }
-
-    #[test]
-    fn a_low_cell_becomes_a_scaled_box() {
-        let mut map = vec![1.0f32; 4 * 4];
-        map[5] = 0.1; // cell (1, 1) of a 4x4 map over a 64x64 image
-        let regions = regions_from_score_map(&map, 4, 4, 64, 64, 0.99);
-        assert_eq!(
-            regions,
-            vec![BoundingBox {
-                x: 16,
-                y: 16,
-                width: 16,
-                height: 16
-            }]
-        );
-    }
-
-    /// The cells tile the image exactly, so a box stops where the next cell
-    /// starts — including when the image size isn't a multiple of the map's,
-    /// which is every 'valid' convolution the metrics produce. Rounding the
-    /// upper edge up instead would hand two adjacent components a shared pixel.
-    #[test]
-    fn a_cell_maps_to_its_exact_slice_of_a_non_divisible_image() {
-        let mut map = vec![1.0f32; 3 * 3];
-        map[4] = 0.1; // cell (1, 1) of a 3x3 map over a 64x64 image
-        let regions = regions_from_score_map(&map, 3, 3, 64, 64, 0.99);
-        assert_eq!(
-            regions,
-            vec![BoundingBox {
-                x: 21,
-                y: 21,
-                width: 21,
-                height: 21
-            }]
-        );
-    }
-
-    #[test]
-    fn adjacent_cells_merge_into_one_region() {
-        let mut map = vec![1.0f32; 4 * 4];
-        map[5] = 0.1;
-        map[6] = 0.1;
-        let regions = regions_from_score_map(&map, 4, 4, 64, 64, 0.99);
-        assert_eq!(regions.len(), 1);
-        assert_eq!(regions[0].width, 32);
-    }
-
-    #[test]
-    fn nan_counts_as_changed() {
-        let mut map = vec![1.0f32; 4 * 4];
-        map[0] = f32::NAN;
-        assert_eq!(regions_from_score_map(&map, 4, 4, 64, 64, 0.99).len(), 1);
-    }
-
-    #[test]
-    fn a_degenerate_map_yields_nothing() {
-        assert!(regions_from_score_map(&[], 0, 0, 64, 64, 0.99).is_empty());
-        assert!(regions_from_score_map(&[0.0], 4, 4, 64, 64, 0.99).is_empty());
     }
 }
 
