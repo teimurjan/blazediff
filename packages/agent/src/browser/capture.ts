@@ -6,8 +6,8 @@ import {
 	DEFAULT_VIEWPORT,
 	DEFAULT_WAIT_FOR,
 } from "../defaults";
+import { entryFiles } from "../entry-files";
 import { HarnessError } from "../harness/loader";
-import { paths } from "../paths";
 import type { CaptureOptions, Harness, WaitFor } from "../types";
 import {
 	acquireStableContext,
@@ -126,9 +126,8 @@ export async function captureScreenshot(
 		await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
 		await stabilize(page, waitFor, masks);
 
-		const outputDir =
-			opts.mode === "baseline" ? paths(cwd).baselines : paths(cwd).actual;
-		const outputPath = path.join(outputDir, `${opts.id}.png`);
+		const kind = opts.mode === "baseline" ? "baseline" : "actual";
+		const outputPath = entryFiles(opts.id, cwd)[kind];
 		const bytes = await shoot(page, outputPath, fullPage);
 
 		const subCaptures: SubCapture[] = [];
@@ -144,7 +143,7 @@ export async function captureScreenshot(
 			}
 			used.add(name);
 			await stabilize(page, waitFor, masks);
-			const subPath = path.join(outputDir, `${opts.id}__${name}.png`);
+			const subPath = entryFiles(`${opts.id}__${name}`, cwd)[kind];
 			const subBytes = await shoot(page, subPath, fullPage);
 			subCaptures.push({ name, outputPath: subPath, bytes: subBytes });
 		};

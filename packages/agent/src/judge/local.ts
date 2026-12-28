@@ -1,8 +1,7 @@
 import { mkdir } from "node:fs/promises";
-import path from "node:path";
 import type { Verdict, VerdictAction, VerdictLabel } from "../diff/verdict";
+import { entryFiles } from "../entry-files";
 import { createSemaphore } from "../graph/semaphore";
-import { paths } from "../paths";
 import {
 	type ClassifierRunnerHolder,
 	createClassifierRunnerHolder,
@@ -246,7 +245,7 @@ export function createLocalJudge(deps: LocalJudgeDeps): Judge {
 			await Promise.all([vision.get(), classifier.get()]);
 		},
 		async judge(input: JudgeInput, cwd: string): Promise<JudgeOutput> {
-			const entryDir = path.join(paths(cwd).judgments, input.entry.id);
+			const entryDir = entryFiles(input.entry.id, cwd).judgmentDir;
 			await mkdir(entryDir, { recursive: true });
 
 			try {

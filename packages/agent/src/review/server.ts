@@ -12,6 +12,7 @@ import { promisify } from "node:util";
 import sharp from "sharp";
 import { loadConfig } from "../config";
 import { DEFAULT_THRESHOLD } from "../defaults";
+import { entryFiles } from "../entry-files";
 import { paths } from "../paths";
 import { readReport } from "../report/json";
 import { approveEntry, rejectEntry } from "./actions";
@@ -142,16 +143,11 @@ async function buildRunMeta(cwd: string) {
 }
 
 function imageFile(cwd: string, kind: ImageKind, id: string): string | null {
-	const p = paths(cwd);
-	const file =
-		kind === "baseline"
-			? path.join(p.baselines, `${id}.png`)
-			: kind === "actual"
-				? path.join(p.actual, `${id}.png`)
-				: path.join(p.actual, `${id}.diff.png`);
+	const file = entryFiles(id, cwd)[kind];
 	// Defence in depth: the resolved path must stay inside .blazediff/.
 	const resolved = path.resolve(file);
-	if (!resolved.startsWith(path.resolve(p.root) + path.sep)) return null;
+	if (!resolved.startsWith(path.resolve(paths(cwd).root) + path.sep))
+		return null;
 	return resolved;
 }
 async function readImageSize(

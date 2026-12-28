@@ -1,7 +1,7 @@
-import path from "node:path";
 import { captureScreenshot } from "../../browser/capture";
 import { normalizeHarnessRefs, resolveHarnesses } from "../../captures";
 import { DEFAULT_FULL_PAGE } from "../../defaults";
+import { entryFiles } from "../../entry-files";
 import { HarnessError } from "../../harness/loader";
 import { isEntryStale, subNameOf } from "../../manifest";
 import type { ManifestEntry } from "../../types";
@@ -67,7 +67,7 @@ export function makeCaptureNode(
 			return failAll(`harness: ${(err as Error).message}`);
 		}
 
-		const baselinePath = path.join(options.baselinesDir, `${entry.id}.png`);
+		const baselinePath = entryFiles(entry.id, options.cwd).baseline;
 		try {
 			const capture = await semaphore.run(async () => {
 				emitEvent({
@@ -110,10 +110,7 @@ export function makeCaptureNode(
 			for (const child of children) {
 				const name = subNameOf(child);
 				const sub = name ? subByName.get(name) : undefined;
-				const childBaseline = path.join(
-					options.baselinesDir,
-					`${child.id}.png`,
-				);
+				const childBaseline = entryFiles(child.id, options.cwd).baseline;
 				if (sub) {
 					items.push(
 						asCaptured(child, {

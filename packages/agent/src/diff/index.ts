@@ -1,7 +1,7 @@
 import { access, mkdir } from "node:fs/promises";
-import path from "node:path";
 import { type InterpretResult, interpret } from "@blazediff/interpret-native";
 import { DEFAULT_THRESHOLD } from "../defaults";
+import { entryFiles } from "../entry-files";
 import { paths } from "../paths";
 
 async function fileExists(p: string): Promise<boolean> {
@@ -54,9 +54,8 @@ export async function diffEntry(
 
 	let diffPath: string | undefined;
 	if (opts.emitDiffPng) {
-		const actualDir = paths(cwd).actual;
-		await mkdir(actualDir, { recursive: true });
-		diffPath = path.join(actualDir, `${id}.diff.png`);
+		await mkdir(paths(cwd).actual, { recursive: true });
+		diffPath = entryFiles(id, cwd).diff;
 	}
 
 	const threshold = opts.threshold ?? DEFAULT_THRESHOLD;

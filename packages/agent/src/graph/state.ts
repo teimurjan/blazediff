@@ -16,7 +16,6 @@ export interface GraphOptions {
 	judge: JudgeBackend;
 	/** Vision model for `judge: "local"`; ignored by the other backends. */
 	model: LocalModel;
-	baselinesDir: string;
 }
 
 export interface CaptureOutput {

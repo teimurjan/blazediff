@@ -1,6 +1,5 @@
 import { mkdir } from "node:fs/promises";
-import path from "node:path";
-import { paths } from "../paths";
+import { entryFiles } from "../entry-files";
 import { prepareTiles, type TilePrepResult } from "./tiles";
 import type { Judge, JudgeInput, JudgeOutput } from "./types";
 
@@ -34,8 +33,7 @@ export const agentJudge: Judge = {
 		// The agent backend has no internal queue (just file IO + an interrupt), so
 		// "start" is immediate. Local's fires later, gated by its vision semaphore.
 		input.onJudgingStart?.();
-		const p = paths(cwd);
-		const entryDir = path.join(p.judgments, input.entry.id);
+		const entryDir = entryFiles(input.entry.id, cwd).judgmentDir;
 		await mkdir(entryDir, { recursive: true });
 		await tryPrepareTiles(input, entryDir);
 		return { kind: "deferred", requestPath: entryDir };

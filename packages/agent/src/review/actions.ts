@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { Verdict } from "../diff/verdict";
-import { paths } from "../paths";
+import { entryFiles, removeCheckFiles } from "../entry-files";
+import { writeVerdict } from "../judge/persist";
 import { readReport, writeReport } from "../report/json";
 import type { CheckReport, CheckResult } from "../types";
 import { mapResultToEntry } from "./map";
@@ -28,17 +29,12 @@ export async function approveEntry(
 	id: string,
 	cwd: string = process.cwd(),
 ): Promise<ReviewEntry | null> {
-	const p = paths(cwd);
-	const actualPng = path.join(p.actual, `${id}.png`);
-	if (!existsSync(actualPng)) return null;
+	const files = entryFiles(id, cwd);
+	if (!existsSync(files.actual)) return null;
 
-	await mkdir(p.baselines, { recursive: true });
-	await copyFile(actualPng, path.join(p.baselines, `${id}.png`));
-	await Promise.all([
-		rm(actualPng, { force: true }),
-		rm(path.join(p.actual, `${id}.diff.png`), { force: true }),
-		rm(path.join(p.judgments, id), { recursive: true, force: true }),
-	]);
+	await mkdir(path.dirname(files.baseline), { recursive: true });
+	await copyFile(files.actual, files.baseline);
+	await removeCheckFiles(id, cwd);
 
 	const report = await readReport(cwd);
 	const result = report?.results.find((r) => r.id === id);
@@ -77,14 +73,8 @@ export async function rejectEntry(
 		action: "investigate",
 	};
 
-	const p = paths(cwd);
-	const dir = path.join(p.judgments, id);
-	await mkdir(dir, { recursive: true });
-	await writeFile(
-		path.join(dir, "verdict.json"),
-		`${JSON.stringify({ id, verdict, rationale: "rejected via review" }, null, 2)}\n`,
-		"utf8",
-	);
+	await mkdir(entryFiles(id, cwd).judgmentDir, { recursive: true });
+	await writeVerdict({ id, verdict, rationale: "rejected via review" }, cwd);
 
 	const updated: CheckResult = {
 		...result,

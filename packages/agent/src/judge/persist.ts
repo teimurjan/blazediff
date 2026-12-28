@@ -1,6 +1,7 @@
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Verdict } from "../diff/verdict";
+import { entryFiles } from "../entry-files";
 import { paths } from "../paths";
 import type {
 	CheckReport,
@@ -123,6 +124,18 @@ function autoVerdict(result: CheckResult): VerdictFile | null {
 	};
 }
 
+/** Write the `verdict.json` of one entry. Its judgment folder must exist. */
+export async function writeVerdict(
+	file: VerdictFile,
+	cwd?: string,
+): Promise<void> {
+	await writeFile(
+		entryFiles(file.id, cwd).verdict,
+		`${JSON.stringify(file, null, 2)}\n`,
+		"utf8",
+	);
+}
+
 async function discoverTiles(dir: string): Promise<{
 	locatorPath?: string;
 	tilesPath?: string;
@@ -157,7 +170,8 @@ export async function writeJudgments(
 
 	await Promise.all(
 		opts.report.results.map(async (result) => {
-			const dir = path.join(root, result.id);
+			const files = entryFiles(result.id, cwd);
+			const dir = files.judgmentDir;
 
 			if (result.status === "pass") {
 				if (await fileExists(dir))
@@ -172,12 +186,10 @@ export async function writeJudgments(
 			const tiles = await discoverTiles(dir);
 			const request = buildRequest(result, entry, cwd, tiles);
 
-			const requestFile = path.join(dir, "request.json");
-			const verdictFile = path.join(dir, "verdict.json");
 			const [prior, priorVerdict] = await Promise.all([
-				readJsonOrNull<JudgmentRequest>(requestFile),
-				fileExists(verdictFile).then((exists) =>
-					exists ? readJsonOrNull<VerdictFile>(verdictFile) : null,
+				readJsonOrNull<JudgmentRequest>(files.request),
+				fileExists(files.verdict).then((exists) =>
+					exists ? readJsonOrNull<VerdictFile>(files.verdict) : null,
 				),
 			]);
 
@@ -185,7 +197,7 @@ export async function writeJudgments(
 				prior !== null && prior.signature === request.signature;
 
 			await writeFile(
-				requestFile,
+				files.request,
 				`${JSON.stringify(request, null, 2)}\n`,
 				"utf8",
 			);
@@ -196,13 +208,9 @@ export async function writeJudgments(
 
 			const auto = autoVerdict(result);
 			if (auto) {
-				await writeFile(
-					verdictFile,
-					`${JSON.stringify(auto, null, 2)}\n`,
-					"utf8",
-				);
+				await writeVerdict(auto, cwd);
 			} else if (priorVerdict && !signatureMatches) {
-				await rm(verdictFile, { force: true });
+				await rm(files.verdict, { force: true });
 			}
 		}),
 	);
