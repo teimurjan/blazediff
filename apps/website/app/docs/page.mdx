@@ -27,7 +27,7 @@ Four layers. Each one is useful on its own, and each one feeds the next.
 | ------------- | ---------------------------------- | ---------------------------------------------- |
 | **Compare**   | Which pixels differ?               | `core`, `core-wasm`, `core-native`              |
 | **Score**     | How different does it look?        | `ssim`, `gmsd`, `ssim-native`, `milo-native`, `milo-wasm` |
-| **Interpret** | What changed, where, and how badly?| `interpret-native`                              |
+| **Interpret** | What changed, where, and how badly?| `interpret-native`, `interpret-wasm`            |
 | **Judge**     | Regression or intentional?         | `agent`                                         |
 
 Around those sit the surfaces you actually touch: matchers for Jest, Vitest and
@@ -46,7 +46,7 @@ name and the performance work, not the pipeline. It lives in
 | Avoid native binaries and wasm entirely           | `@blazediff/core`                         | Anywhere JS runs                   |
 | Score perceived similarity instead of pixels      | `@blazediff/ssim`, `@blazediff/gmsd`      | Anywhere JS runs                   |
 | Score what a person would notice, with a learned model | `@blazediff/milo-native`, `@blazediff/milo-wasm` | Node; browsers, Workers, Deno, Bun, edge |
-| Know what changed and where, not just how much    | `@blazediff/interpret-native`             | Node                               |
+| Know what changed and where, not just how much    | `@blazediff/interpret-native`, `@blazediff/interpret-wasm` | Node; browsers, Workers, Deno, Bun, edge |
 | Assert a screenshot inside a test                 | `@blazediff/jest`, `/vitest`, `/bun`      | Your test runner                   |
 | Run visual regression over your routes            | `@blazediff/agent`                        | Node plus bundled Chromium         |
 | Show a before/after diff in a UI                  | `@blazediff/react`, `@blazediff/ui`       | Browsers                           |
@@ -91,10 +91,7 @@ import { expect, it } from "vitest";
 import "@blazediff/vitest"; // or @blazediff/jest, @blazediff/bun
 
 it("renders the pricing page", async () => {
-  // core-native is the fastest method and reads file paths, so write the
-  // screenshot to disk first.
-  const shot = "screenshots/pricing.png";
-  await page.screenshot({ path: shot });
+  const shot = await page.screenshot(); // a PNG buffer
 
   await expect(shot).toMatchImageSnapshot({
     method: "core-native",
@@ -106,8 +103,7 @@ it("renders the pricing page", async () => {
 
 The matcher registers itself on import. `method` picks the algorithm, so the same
 assertion can run a pixel diff, `ssim`, `msssim`, `hitchhikers-ssim` or `gmsd`.
-Every method except `core-native` also accepts an in-memory buffer, which is what
-`core` (the default) is for.
+Every method accepts a PNG buffer or a file path.
 
 ## How fast, exactly
 

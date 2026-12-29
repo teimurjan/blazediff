@@ -12,9 +12,10 @@ import InterpretComparison from "../../../components/interpret-comparison";
 much.** Instead of one number, you get a list of regions, each with a bounding
 box, a change type, a percentage, and a severity.
 
-It is deterministic. No model, no weights, no network call. It lives in
-`@blazediff/interpret-native`, a Node binding over the `blazediff-interpret`
-crate, and sits above whatever located the change: a pixel diff, an SSIM map, or
+It is deterministic. No model, no weights, no network call. It lives in the
+`blazediff-interpret` crate, with `@blazediff/interpret-native` for Node and
+[`@blazediff/interpret-wasm`](https://www.npmjs.com/package/@blazediff/interpret-wasm)
+for browsers and edge runtimes. It sits above whatever located the change: a pixel diff, an SSIM map, or
 boxes you already have.
 
 This is what makes agent review tractable. A coding agent asked to compare two

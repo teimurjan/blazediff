@@ -107,8 +107,8 @@ Every metric is available through the same matcher:
 ```ts
 import "@blazediff/vitest"; // or @blazediff/jest, @blazediff/bun
 
-// screenshot is a buffer or a file path. core-native takes file paths only.
-await expect(screenshotPath).toMatchImageSnapshot({ method: "core-native" });
+// screenshot is a PNG buffer or a file path.
+await expect(screenshot).toMatchImageSnapshot({ method: "core-native" });
 await expect(screenshot).toMatchImageSnapshot({ method: "gmsd" });
 await expect(screenshot).toMatchImageSnapshot({ method: "ssim" });
 await expect(screenshot).toMatchImageSnapshot({ method: "hitchhikers-ssim" });

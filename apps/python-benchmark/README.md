@@ -2,7 +2,7 @@
 
 Python image-diff benchmarks comparing the new `blazediff` PyPI package (PyO3 bindings to the Rust core) against [`pixelmatch`](https://pypi.org/project/pixelmatch/) and an OpenCV `cv2.absdiff` baseline.
 
-All three benchmarks run on the same `/fixtures/` PNG pairs and produce the same JSON shape as `apps/image-benchmark`. Timings include PNG decode, since `blazediff.compare` is path-based - the comparison is meaningful **across the three Python targets**, not against the JS image-benchmark numbers.
+All three benchmarks run on the same `/fixtures/` PNG pairs and produce the same JSON shape as `apps/image-benchmark`. Timings include PNG decode, since `blazediff.diff` reads the files itself - the comparison is meaningful **across the three Python targets**, not against the JS image-benchmark numbers.
 
 ## Setup
 

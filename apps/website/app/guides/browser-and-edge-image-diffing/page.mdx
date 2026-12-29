@@ -41,6 +41,10 @@ The API takes pre-decoded RGBA buffers. It does not ship a PNG decoder, which is
 most of why the module is 32KB. In a browser, the platform already has one:
 
 ```ts
+import { diff, initBlazediff } from "@blazediff/core-wasm";
+
+await initBlazediff();
+
 async function toRGBA(blob: Blob) {
   const bitmap = await createImageBitmap(blob);
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
@@ -52,11 +56,10 @@ async function toRGBA(blob: Blob) {
 
 const a = await toRGBA(baselineBlob);
 const b = await toRGBA(currentBlob);
-const output = new Uint8Array(a.data.length);
+const output = { data: new Uint8Array(a.data.length), width: a.width, height: a.height };
 
-const changed = diff(a.data, b.data, output, a.width, a.height, {
-  threshold: 0.1,
-});
+const result = await diff(a, b, { output, threshold: 0.1 });
+if (result.kind === "compared") console.log(result.count);
 ```
 
 `getImageData` is the slow part of that snippet, not the diff. The `ImageDecoder`
