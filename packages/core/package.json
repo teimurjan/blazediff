@@ -43,6 +43,7 @@
 	],
 	"scripts": {
 		"typecheck": "tsc --noEmit",
+		"check:exports": "attw --pack .",
 		"build": "tsup",
 		"dev": "tsup --watch",
 		"clean": "rm -rf dist",
