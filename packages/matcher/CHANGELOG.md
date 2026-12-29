@@ -1,5 +1,14 @@
 # @blazediff/matcher
 
+## 3.0.7
+
+### Patch Changes
+
+- Updated dependencies [154c53c]
+  - @blazediff/core@2.0.4
+  - @blazediff/core-native@8.1.3
+  - @blazediff/core-wasm@8.1.3
+
 ## 3.0.6
 
 ### Patch Changes

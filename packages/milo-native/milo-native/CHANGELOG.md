@@ -1,5 +1,11 @@
 # @blazediff/milo-native
 
+## 0.2.3
+
+### Patch Changes
+
+- 7c8d653: The Node and Python bindings now share one implementation of image loading, the match verdict and error map rendering and saving, so both packages follow the same rules. No change in behavior.
+
 ## 0.2.2
 
 ## 0.2.1

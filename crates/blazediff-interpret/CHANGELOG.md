@@ -1,5 +1,11 @@
 # @blazediff/rust-interpret
 
+## 7.1.4
+
+### Patch Changes
+
+- 7c8d653: The Node and Python bindings now share one implementation of image loading, diff writing and metric-based interpretation, so both packages follow the same rules. No change in behavior.
+
 ## 7.1.3
 
 ### Patch Changes

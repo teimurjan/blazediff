@@ -107,7 +107,7 @@ dependencies = [
 
 [[package]]
 name = "blazediff-interpret"
-version = "7.1.3"
+version = "7.1.4"
 dependencies = [
  "blazediff",
  "blazediff-shared",
@@ -139,7 +139,7 @@ dependencies = [
 
 [[package]]
 name = "blazediff-milo"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "blazediff-shared",
  "console_error_panic_hook",

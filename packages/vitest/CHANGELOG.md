@@ -1,5 +1,11 @@
 # @blazediff/vitest
 
+## 2.0.7
+
+### Patch Changes
+
+- @blazediff/matcher@3.0.7
+
 ## 2.0.6
 
 ### Patch Changes

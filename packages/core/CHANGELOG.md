@@ -1,5 +1,11 @@
 # @blazediff/core
 
+## 2.0.4
+
+### Patch Changes
+
+- 154c53c: Resolve the types of `@blazediff/core/pixelmatch` under `moduleResolution: "node"`, which is what ts-jest uses by default.
+
 ## 2.0.3
 
 ### Patch Changes
