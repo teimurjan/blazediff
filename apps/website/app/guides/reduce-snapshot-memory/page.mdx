@@ -29,12 +29,11 @@ of those in parallel and you are at 800 MB before counting the browser.
 
 ## 1. Skip the output buffer
 
-The diff image is often the largest single allocation and it is optional. Pass
-`undefined` and you get the changed-pixel count without allocating a third
-full-size buffer:
+The diff image is a full-size buffer and it is optional. Leave out `output` and
+you get the changed-pixel count without allocating it:
 
 ```ts
-const changed = diff(img1, img2, undefined, width, height);
+const result = diff(img1, img2); // result.count when both sizes match
 ```
 
 With the agent:

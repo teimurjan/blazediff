@@ -18,8 +18,8 @@ up to you.
 `cv2.absdiff` subtracts two arrays per channel and returns the absolute values.
 That is a building block, not a test assertion: it has no perceptual threshold
 and no anti-aliasing detection, so one-pixel font rendering changes count as
-differences. `blazediff.compare` decodes both files, runs a YIQ color delta with
-optional anti-aliasing detection, and can write a diff image.
+differences. `blazediff.diff` decodes both files, runs a YIQ color delta with
+anti-aliasing detection on by default, and can write a diff image.
 
 ## At a glance
 
@@ -27,17 +27,17 @@ optional anti-aliasing detection, and can write a diff image.
 | --------------------- | ------------------------------------------------ | ------------------------------------------------ |
 | License               | Apache-2.0 (wheels bundle LGPL FFmpeg and Qt)    | MIT                                              |
 | Dependencies          | numpy                                            | None                                             |
-| Input                 | numpy arrays, after `cv2.imread`                 | File paths (PNG, JPEG, QOI)                      |
-| Output                | Per-channel difference array                     | `match`, `diff_count`, `diff_percentage`, diff image |
+| Input                 | numpy arrays, after `cv2.imread`                 | File paths or encoded bytes (PNG, JPEG, QOI)     |
+| Output                | Per-channel difference array                     | `kind`, `count`, `percentage`, diff image        |
 | Perceptual threshold  | No, you threshold the array                      | Yes, YIQ delta with `threshold`                  |
-| Anti-aliasing         | No                                               | Optional detection                               |
+| Anti-aliasing         | No                                               | Detected by default                              |
 | Scope                 | Full computer vision library                     | Image diffing                                    |
 
 ## Benchmarks
 
 The OpenCV side reads both files as grayscale, runs `cv2.absdiff`, and counts the
 non-zero pixels. The BlazeDiff side reads both files in color and runs
-`compare`. Decode is included for both.
+`diff`. Decode is included for both.
 
 <BenchmarkCharts cards={["python-opencv"]} />
 

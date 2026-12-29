@@ -25,12 +25,12 @@ and x86, and it reads file paths or encoded bytes.
 |                        | odiff                                         | BlazeDiff (`core-native`)                         |
 | ---------------------- | --------------------------------------------- | ------------------------------------------------- |
 | License                | MIT                                           | MIT                                               |
-| Implementation         | Zig, SIMD (SSE2, AVX2, AVX512, NEON)          | Rust, SIMD (NEON, SSE4.1)                          |
+| Implementation         | Zig, SIMD (SSE2, AVX2, AVX512, NEON)          | Rust, SIMD (NEON, AVX2, SSE4.1)                    |
 | Delivery               | Native binary, Node API, CLI                  | N-API addon, `@blazediff/cli`, Python, Rust       |
 | Input                  | File paths, buffers                           | File paths, encoded bytes                          |
 | Formats                | PNG, JPEG, WebP, TIFF, BMP                    | PNG, JPEG, QOI                                     |
 | Color metric           | YIQ                                           | YIQ                                               |
-| Ignore regions         | Yes (rectangles)                              | No (selector masks in `@blazediff/agent`)          |
+| Ignore regions         | Yes (rectangles)                              | Yes (a per-pixel `mask`)                           |
 | Browser / edge         | No                                            | Yes, through `@blazediff/core-wasm`               |
 | Beyond pixel counts    | Changed lines and columns                     | Region analysis, SSIM, GMSD and MILO packages      |
 
@@ -73,8 +73,8 @@ if (result.kind === "compared" && !result.identical) {
 
 ## When to keep odiff
 
-- You compare WebP, TIFF or BMP files, or a JPEG against a PNG.
-- You depend on `ignoreRegions` or on the changed-line output.
+- You compare WebP, TIFF or BMP files.
+- You depend on the changed-line output.
 - You use a tool that already integrates odiff, for example Argos or Lost Pixel.
 
 ## Related

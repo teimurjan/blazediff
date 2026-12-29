@@ -30,6 +30,7 @@
 - **[@blazediff/core-wasm](./packages/core-wasm#readme)** - WebAssembly build of the same Rust algorithm (wasm32 + v128 SIMD, about 6.8x faster than pixelmatch). For browsers, edge runtimes, and any wasm host.
 - **[@blazediff/core](./packages/core#readme)** - Pixel-perfect image comparison (about 7x faster than pixelmatch)
 - **[@blazediff/interpret-native](./packages/interpret-native/interpret-native#readme)** - Native Rust structured interpretation of a diff: what changed in each region, where, and how much - not just which pixels differ
+- **[@blazediff/interpret-wasm](./packages/interpret-wasm#readme)** - WebAssembly build of the same interpretation for browsers, edge runtimes, and any wasm host
 - **[@blazediff/object](./packages/object#readme)** - High-performance object diffing with detailed change tracking
 - **[@blazediff/ssim](./packages/ssim#readme)** - SSIM, MS-SSIM, and Hitchhiker's SSIM for perceptual quality assessment
 - **[@blazediff/ssim-native](./packages/ssim-native/ssim-native#readme)** - Native Rust build of the same metrics plus perceptual SSIM (~15x faster than the JS port; ~4x for Hitchhiker's)

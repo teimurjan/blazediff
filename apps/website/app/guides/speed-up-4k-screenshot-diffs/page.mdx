@@ -105,13 +105,10 @@ Raising `-c` trades real CPU for disk you do not care about.
 ## Why it is fast
 
 Two passes over the image. The cold pass compares blocks and skips regions where
-nothing changed, using SIMD - NEON on ARM, SSE4.1 on x86, `v128` in WebAssembly.
+nothing changed, using SIMD - NEON on ARM, AVX2 or SSE4.1 on x86, `v128` in WebAssembly.
 The hot pass does per-pixel work only inside blocks that actually differ. On a
 screenshot where 2% of the page changed, 98% of the image is settled by wide
 vector compares.
-
-Scan strategy is chosen at runtime from a density probe, so a sparse diff and a
-dense one take different paths.
 
 ## The 20-minute test suite
 
@@ -122,7 +119,7 @@ this order:
    buffer. This is usually the whole problem.
 2. **Are you writing a diff image every run?** Drop the output buffer on the pass
    path.
-3. **Still on pixelmatch?** Swap in `@blazediff/core` - same API, ~1.5x.
+3. **Still on pixelmatch?** Swap in `@blazediff/core/pixelmatch` - same API, about 7x faster.
 4. **Have pixels already in memory?** `@blazediff/core-wasm` runs a 4K pair in
    33-68ms.
 5. **Working from files?** `@blazediff/core-native` handles decode in Rust.

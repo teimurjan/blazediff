@@ -45,12 +45,12 @@ import { initBlazediff } from '@blazediff/core-wasm';
 
 await initBlazediff(
   new URL(
-    'https://cdn.jsdelivr.net/npm/@blazediff/core-wasm@7.0.0/wasm/blazediff_bg.wasm',
+    'https://cdn.jsdelivr.net/npm/@blazediff/core-wasm@X.Y.Z/wasm/blazediff_bg.wasm',
   ),
 );
 ```
 
-Pin the version (`@7.0.0`). It must match the installed package, because the JS glue and the `.wasm` change together. `unpkg.com/@blazediff/core-wasm@7.0.0/wasm/blazediff_bg.wasm` works identically.
+Replace `X.Y.Z` with your installed version, which `npm ls @blazediff/core-wasm` prints. The two must match, because the JS glue and the `.wasm` change together. `unpkg.com/@blazediff/core-wasm@X.Y.Z/wasm/blazediff_bg.wasm` works identically.
 
 ### Bundlers (Vite, Webpack 5+, esbuild, Rollup with plugin)
 
@@ -200,8 +200,10 @@ const result = await diff(a, b, {
 
 Region analysis — *what* changed rather than where — is no longer part of this
 package. It lives in
-[`@blazediff/interpret-native`](https://www.npmjs.com/package/@blazediff/interpret-native),
-which is a Node N-API package and has no wasm build.
+[`@blazediff/interpret-native`](https://www.npmjs.com/package/@blazediff/interpret-native)
+for Node and
+[`@blazediff/interpret-wasm`](https://www.npmjs.com/package/@blazediff/interpret-wasm)
+for wasm hosts.
 
 ## Usage
 
@@ -240,7 +242,7 @@ import { PNG } from 'pngjs';
 
 await initBlazediff(
   new URL(
-    'https://cdn.jsdelivr.net/npm/@blazediff/core-wasm@7.0.0/wasm/blazediff_bg.wasm',
+    'https://cdn.jsdelivr.net/npm/@blazediff/core-wasm@X.Y.Z/wasm/blazediff_bg.wasm',
   ),
 );
 
