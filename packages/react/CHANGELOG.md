@@ -1,5 +1,11 @@
 # @blazediff/react
 
+## 2.0.4
+
+### Patch Changes
+
+- @blazediff/ui@3.0.4
+
 ## 2.0.3
 
 ### Patch Changes

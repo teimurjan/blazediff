@@ -1,5 +1,12 @@
 # @blazediff/interpret-native
 
+## 7.1.4
+
+### Patch Changes
+
+- 1e6ea41: Internal refactor of the `blazediff-interpret` crate: region classification, score map regions, mask colors and the error type moved out of `lib.rs` into their own modules. No behavior or API change.
+- 7c8d653: The Node and Python bindings now share one implementation of image loading, diff writing and metric-based interpretation, so both packages follow the same rules. No change in behavior.
+
 ## 7.1.3
 
 ## 7.1.2

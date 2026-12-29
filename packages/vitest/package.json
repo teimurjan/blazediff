@@ -1,6 +1,6 @@
 {
 	"name": "@blazediff/vitest",
-	"version": "2.0.6",
+	"version": "2.0.7",
 	"description": "Vitest matcher for visual regression testing with blazediff",
 	"private": false,
 	"publishConfig": {

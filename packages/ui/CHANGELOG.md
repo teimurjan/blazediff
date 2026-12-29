@@ -1,5 +1,12 @@
 # @blazediff/ui
 
+## 3.0.4
+
+### Patch Changes
+
+- Updated dependencies [154c53c]
+  - @blazediff/core@2.0.4
+
 ## 3.0.3
 
 ### Patch Changes

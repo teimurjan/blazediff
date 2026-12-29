@@ -1,5 +1,14 @@
 # @blazediff/agent
 
+## 0.13.9
+
+### Patch Changes
+
+- Updated dependencies [1e6ea41]
+- Updated dependencies [7c8d653]
+  - @blazediff/interpret-native@7.1.4
+  - @blazediff/core-native@8.1.3
+
 ## 0.13.8
 
 ### Patch Changes
