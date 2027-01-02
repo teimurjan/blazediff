@@ -132,8 +132,8 @@ Numbers from the [pixel benchmarks](/benchmarks#pixel-by-pixel) and
 [structural benchmarks](/benchmarks#structural), M1 Max, Node 22, across the three
 4K fixtures:
 
-- Pixel diff, native Rust, image IO included: **288-349ms**
-- Pixel diff, pure JS, IO excluded: **97-136ms**
+- Pixel diff, native Rust, image IO included: **233-300ms**
+- Pixel diff, pure JS, IO excluded: **41-64ms**
 - Hitchhiker's SSIM: **2x to 5x faster** than standard SSIM, depending on the image
 - GMSD: a single pass with two 3x3 convolutions, cheaper than SSIM
 - MILO: a convolutional network at full resolution, **~0.4s for 1.6 MP on all cores**,

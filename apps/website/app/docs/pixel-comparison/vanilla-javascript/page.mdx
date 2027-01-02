@@ -127,13 +127,13 @@ Measured against pixelmatch on the same fixtures, decode excluded, M1 Max, Node 
 
 | Case                          | pixelmatch      | `@blazediff/core` |
 | ----------------------------- | --------------- | ----------------- |
-| 4K pair, count only           | 349.73-462.10ms | 41.81-60.57ms     |
-| 4K pair, identical            | 21.96-28.12ms   | 3.41-4.90ms       |
-| 4K pair, writing a diff image | 413.51-544.79ms | 98.78-126.63ms    |
+| 4K pair, count only           | 324.42-420.72ms | 40.81-64.00ms     |
+| 4K pair, identical            | 20.97-27.52ms   | 3.25-5.54ms       |
+| 4K pair, writing a diff image | 386.89-508.77ms | 74.08-98.74ms     |
 
 Over the whole fixture set that is ~7x faster in total time when counting
-(~78% per fixture on average) and ~3x faster when also rendering a diff image
-(~52%). Small images narrow the gap: the win comes from skipping identical and
+(~78% per fixture on average) and ~4x faster when also rendering a diff image
+(~65%). Small images narrow the gap: the win comes from skipping identical and
 sub-threshold pixels, and small images with dense diffs have fewer of them.
 [Full tables](/benchmarks#pixel-by-pixel).
 

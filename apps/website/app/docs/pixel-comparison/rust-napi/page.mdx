@@ -1,6 +1,6 @@
 ---
 title: Fastest Image Diff in Node With Native Rust and N-API
-description: Compare screenshots in Node with @blazediff/core-native, a SIMD Rust addon that decodes PNG, JPEG and QOI and diffs a 4K pair 4x to 5x faster than odiff.
+description: Compare screenshots in Node with @blazediff/core-native, a SIMD Rust addon that decodes PNG, JPEG and QOI and diffs a 4K pair 5x to 6x faster than odiff.
 ---
 
 # Pixel-by-pixel Comparison with Node Native
@@ -116,10 +116,10 @@ image IO included, measured with tinybench on an M1 Max, 25 runs:
 
 | Case               | odiff             | `@blazediff/core-native` |
 | ------------------ | ----------------- | ------------------------ |
-| 4K pair            | 1238.75-1803.10ms | 274.41-367.63ms          |
-| 4K pair, identical | 278.45-383.71ms   | 196.76-241.81ms          |
+| 4K pair            | 1185.48-1739.76ms | 233.03-299.62ms          |
+| 4K pair, identical | 278.67-371.49ms   | 186.78-230.02ms          |
 
-That is 4.3x to 4.9x on a changed 4K pair. Because decode dominates end-to-end time,
+That is 5.1x to 5.9x on a changed 4K pair. Because decode dominates end-to-end time,
 passing already-decoded buffers moves the number further than any change to the
 diff kernel would. [Full tables](/benchmarks#pixel-by-pixel).
 

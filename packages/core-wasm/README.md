@@ -12,7 +12,7 @@ WebAssembly build of the BlazeDiff Rust algorithm for browsers, edge runtimes, a
 
 **Features:**
 - Same Rust algorithm as `@blazediff/core-native` (YIQ perceptual delta + block-based cold/hot pass)
-- `wasm32` v128 SIMD: 4-lane vectorized cold and hot loops; up to ~11x faster than pixelmatch on 4K
+- `wasm32` v128 SIMD: 4-lane vectorized cold and hot loops; up to ~10x faster than pixelmatch on 4K
 - Same `Image`, `DiffOptions` and `DiffResult` as `@blazediff/core`. Caller decodes images; no PNG/JPEG codecs bundled
 - ~32 KB optimized wasm + ~10 KB JS glue. No native binaries, no postinstall, no platform packages
 - Runs anywhere wasm runs: browsers, Node 18+, Cloudflare Workers, Deno, Bun
