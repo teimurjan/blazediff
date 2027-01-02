@@ -113,21 +113,21 @@ they are ranges rather than single numbers.
 
 | Comparison                           | Method                   | Baseline          | BlazeDiff       |
 | ------------------------------------ | ------------------------ | ----------------- | --------------- |
-| `@blazediff/core` vs pixelmatch      | 4K pair, decode excluded | 349.73-462.10ms   | 41.81-60.57ms   |
-| `@blazediff/core-wasm` vs pixelmatch | 4K pair, decode excluded | 345.40-438.65ms   | 32.95-68.49ms   |
-| `@blazediff/core-native` vs odiff    | 4K pair, decode included | 1238.75-1803.10ms | 274.41-367.63ms |
+| `@blazediff/core` vs pixelmatch      | 4K pair, decode excluded | 324.42-420.72ms   | 40.81-64.00ms   |
+| `@blazediff/core-wasm` vs pixelmatch | 4K pair, decode excluded | 338.34-423.70ms   | 34.73-63.27ms   |
+| `@blazediff/core-native` vs odiff    | 4K pair, decode included | 1185.48-1739.76ms | 233.03-299.62ms |
 
 Averaged over the full fixture set rather than the 4K pairs: `@blazediff/ssim` is
-~25% faster than ssim.js and the Hitchhiker's variant ~70% faster, and
-`@blazediff/object` is ~55% faster than microdiff.
+~30% faster than ssim.js and the Hitchhiker's variant ~75% faster, and
+`@blazediff/object` is ~7% faster than microdiff.
 
 Per-fixture tables, iteration counts and methodology notes:
 [Benchmarks](/benchmarks#pixel-by-pixel).
 
 <Callout type="info">
   Identical images are the common case in a passing suite, and every core has a
-  fast path for them. On an unchanged 4K pair the pure-JS core is 5x to 6x faster
-  than pixelmatch, and the WebAssembly core is 8x to 9x faster.
+  fast path for them. On an unchanged 4K pair the pure-JS and
+  WebAssembly cores are both 5x to 7x faster than pixelmatch.
 </Callout>
 
 ## Where to go next

@@ -158,17 +158,17 @@ See [FORMULA.md](./FORMULA.md) for detailed mathematical formulas and algorithm 
 
 ## Performance
 
-> **Total: ~7.4x faster** | Average: ~79% | Median: ~86% | With an output image: ~4.2x faster in total, ~66% average
+> **Total: ~6.6x faster** | Average: ~78% | Median: ~85% | With an output image: ~4.1x faster in total, ~65% average
 
 Benchmarked against pixelmatch across 34 fixtures (50 iterations, 5 warmup) on Apple M1 Max with Node.js 22, count only. Full numbers in the root [BENCHMARKS.md](https://github.com/teimurjan/blazediff/blob/main/BENCHMARKS.md).
 
 | Benchmark | Pixelmatch | BlazeDiff | Improvement |
 |-----------|------------|-----------|-------------|
-| 4k/1 (5600×3200) | 333.85ms | 41.73ms | **87.5%** |
-| 4k/1 (identical) | 23.22ms | 3.31ms | **85.7%** |
-| page/1 (3598×16384) | 148.48ms | 14.90ms | **90.0%** |
-| page/1 (identical) | 69.44ms | 9.63ms | **86.1%** |
-| small images | 0.07-12ms | 0.01-4.1ms | **38-88%** |
+| 4k/1 (5600×3200) | 341.81ms | 40.81ms | **88.1%** |
+| 4k/1 (identical) | 20.97ms | 3.25ms | **84.5%** |
+| page/1 (3598×16384) | 136.81ms | 16.40ms | **88.0%** |
+| page/1 (identical) | 67.48ms | 13.41ms | **80.1%** |
+| small images | 0.07-11ms | 0.01-3.4ms | **34-89%** |
 
 The largest gains are on large images, where most pixels are identical or below the threshold. Small images with dense diffs gain the least.
 

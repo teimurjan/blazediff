@@ -17,7 +17,7 @@ Ships ~32 KB of optimized wasm + ~10 KB of JS glue. No native binaries, no posti
 ## Features
 
 - **Same algorithm as `@blazediff/core-native`**: YIQ perceptual delta + block-based cold/hot pass
-- **wasm32 v128 SIMD** (`+simd128`): 4-lane vectorized cold and hot loops; up to ~11× faster than pixelmatch on 4K
+- **wasm32 v128 SIMD** (`+simd128`): 4-lane vectorized cold and hot loops; up to ~10× faster than pixelmatch on 4K
 - **Same API as `@blazediff/core`**: caller decodes images and hands in `{ data, width, height }`. No PNG/JPEG codecs bundled
 - **Runs anywhere wasm runs**: browsers (`fetch()` of the .wasm), Node (`fs.readFileSync` + bytes), Cloudflare Workers, Deno, Bun
 
